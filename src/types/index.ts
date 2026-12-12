@@ -98,6 +98,7 @@ export interface ShelfFileInfo {
   extension: string;
   sizeBytes: number;
   isDir: boolean;
+  thumbnail?: string | null;
 }
 
 export type TodoColor = "default" | "cyan" | "emerald" | "amber" | "violet" | "rose";
@@ -131,4 +132,9 @@ export interface BatteryInfo {
 export interface CursorPoint {
   nx: number;
   ny: number;
+}
+
+export interface VolumeState {
+  level: number;
+  muted: boolean;
 }

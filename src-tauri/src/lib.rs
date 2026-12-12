@@ -2,6 +2,7 @@ mod antigravity;
 mod media;
 mod shelf;
 mod system;
+mod volume;
 
 use antigravity::{
     check_hooks_installed, install_hooks, start_hook_server, start_transcript_watcher,
@@ -10,7 +11,7 @@ use antigravity::{
 use media::{control_media, query_media_state, MediaState};
 use shelf::{
     copy_file_to_clipboard, inspect_files, open_in_default_app, pick_files_dialog,
-    reveal_file_in_explorer, ShelfFileInfo,
+    reveal_file_in_explorer, start_native_drag, ShelfFileInfo,
 };
 use std::sync::{Arc, Mutex};
 use system::{
@@ -23,8 +24,11 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use volume::{
+    flip_system_mute, read_system_volume, start_volume_watcher, write_system_volume, VolumeState,
+};
 
-const OVERLAY_WIDTH: f64 = 720.0;
+const OVERLAY_WIDTH: f64 = 760.0;
 const OVERLAY_HEIGHT: f64 = 310.0;
 
 fn anchor_fixed_overlay(window: &WebviewWindow) {
@@ -123,6 +127,11 @@ async fn pick_shelf_files() -> Vec<ShelfFileInfo> {
 }
 
 #[tauri::command]
+fn start_shelf_drag(window: WebviewWindow, path: String) -> Result<(), String> {
+    start_native_drag(&window, path)
+}
+
+#[tauri::command]
 fn get_battery_info() -> BatteryInfo {
     read_battery_info()
 }
@@ -135,6 +144,21 @@ fn get_autostart() -> bool {
 #[tauri::command]
 fn set_autostart(enabled: bool) -> Result<bool, String> {
     set_autostart_enabled(enabled)
+}
+
+#[tauri::command]
+fn get_system_volume() -> VolumeState {
+    read_system_volume()
+}
+
+#[tauri::command]
+fn set_system_volume(level: u8) -> Result<VolumeState, String> {
+    write_system_volume(level)
+}
+
+#[tauri::command]
+fn toggle_system_mute() -> Result<VolumeState, String> {
+    flip_system_mute()
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -184,6 +208,7 @@ pub fn run() {
             let agent_state = SharedAgentState::new(handle.clone());
             start_hook_server(agent_state.clone());
             start_transcript_watcher(agent_state.clone());
+            start_volume_watcher(handle.clone());
             app.manage(agent_state);
 
             if let Some(window) = app.get_webview_window("main") {
@@ -218,9 +243,13 @@ pub fn run() {
             reveal_shelf_file,
             copy_shelf_file,
             pick_shelf_files,
+            start_shelf_drag,
             get_battery_info,
             get_autostart,
             set_autostart,
+            get_system_volume,
+            set_system_volume,
+            toggle_system_mute,
         ])
         .run(tauri::generate_context!())
         .expect("Antik ishga tushirishda xatolik yuz berdi");

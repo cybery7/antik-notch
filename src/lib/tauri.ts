@@ -4,6 +4,7 @@ import type {
   HookInstallStatus,
   MediaState,
   ShelfFileInfo,
+  VolumeState,
 } from "../types";
 
 declare global {
@@ -123,6 +124,22 @@ export async function copyShelfFile(path: string): Promise<boolean> {
 export async function pickShelfFiles(): Promise<ShelfFileInfo[]> {
   const res = await invokeSafe<ShelfFileInfo[]>("pick_shelf_files");
   return res ?? [];
+}
+
+export async function startShelfDrag(path: string): Promise<void> {
+  await invokeSafe("start_shelf_drag", { path });
+}
+
+export async function getSystemVolume(): Promise<VolumeState | null> {
+  return invokeSafe<VolumeState>("get_system_volume");
+}
+
+export async function setSystemVolume(level: number): Promise<VolumeState | null> {
+  return invokeSafe<VolumeState>("set_system_volume", { level });
+}
+
+export async function toggleSystemMute(): Promise<VolumeState | null> {
+  return invokeSafe<VolumeState>("toggle_system_mute");
 }
 
 export async function onTauriDragDrop(callbacks: {

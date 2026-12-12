@@ -1,5 +1,9 @@
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
 use std::{fs, path::Path, process::Command};
+use tauri::WebviewWindow;
+
+const DRAG_ICON_PNG: &[u8] = include_bytes!("../icons/32x32.png");
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -9,6 +13,23 @@ pub struct ShelfFileInfo {
     pub extension: String,
     pub size_bytes: u64,
     pub is_dir: bool,
+    pub thumbnail: Option<String>,
+}
+
+fn read_image_thumbnail(path: &Path, ext: &str, size_bytes: u64) -> Option<String> {
+    if size_bytes == 0 || size_bytes > 3_500_000 {
+        return None;
+    }
+    let mime = match ext {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        _ => return None,
+    };
+    let bytes = fs::read(path).ok()?;
+    Some(format!("data:{};base64,{}", mime, STANDARD.encode(&bytes)))
 }
 
 pub fn inspect_files(paths: Vec<String>) -> Vec<ShelfFileInfo> {
@@ -27,15 +48,64 @@ pub fn inspect_files(paths: Vec<String>) -> Vec<ShelfFileInfo> {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
+            let is_dir = meta.is_dir();
+            let size_bytes = meta.len();
+            let thumbnail = if is_dir {
+                None
+            } else {
+                read_image_thumbnail(path, &extension, size_bytes)
+            };
             Some(ShelfFileInfo {
                 path: p,
                 name,
                 extension,
-                size_bytes: meta.len(),
-                is_dir: meta.is_dir(),
+                size_bytes,
+                is_dir,
+                thumbnail,
             })
         })
         .collect()
+}
+
+/// Initiates native OS drag-and-drop OUT of Antik's File Shelf into Desktop, Explorer, Telegram, Chrome, etc.
+pub fn start_native_drag(window: &WebviewWindow, path: String) -> Result<(), String> {
+    let file_path = Path::new(&path);
+    if !file_path.exists() {
+        return Err("Fayl topilmadi".to_string());
+    }
+    let raw_canonical = fs::canonicalize(file_path).unwrap_or_else(|_| file_path.to_path_buf());
+    // Strip Windows extended-length prefix \\?\ so Explorer/Chrome/Telegram accept the dropped file cleanly
+    let canonical_str = raw_canonical.to_string_lossy();
+    let canonical = match canonical_str.strip_prefix(r"\\?\") {
+        Some(stripped) => std::path::PathBuf::from(stripped),
+        None => raw_canonical,
+    };
+    let ext = canonical
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
+    let preview = if matches!(ext.as_str(), "png" | "jpg" | "jpeg") {
+        drag::Image::File(canonical.clone())
+    } else {
+        drag::Image::Raw(DRAG_ICON_PNG.to_vec())
+    };
+
+    let item = drag::DragItem::Files(vec![canonical]);
+    let win_for_drag = window.clone();
+
+    window
+        .run_on_main_thread(move || {
+            let _ = drag::start_drag(
+                &win_for_drag,
+                item,
+                preview,
+                |_res, _pos| {},
+                drag::Options::default(),
+            );
+        })
+        .map_err(|e| e.to_string())
 }
 
 pub fn open_in_default_app(path: &str) -> Result<(), String> {
@@ -76,8 +146,7 @@ pub fn reveal_file_in_explorer(path: &str) -> Result<(), String> {
     }
 }
 
-/// Puts the real Windows file onto the system clipboard as CF_HDROP,
-/// so the user can press Ctrl+V in Explorer, Desktop, Telegram, Chrome, or anywhere!
+/// Puts the real Windows file onto the system clipboard as CF_HDROP (Ctrl+V anywhere)
 #[cfg(target_os = "windows")]
 pub fn copy_file_to_clipboard(path: &str) -> Result<(), String> {
     use std::ffi::OsStr;
@@ -95,7 +164,6 @@ pub fn copy_file_to_clipboard(path: &str) -> Result<(), String> {
         return Err("Fayl topilmadi".to_string());
     }
 
-    // Double-null-terminated UTF-16 path list
     let mut wide: Vec<u16> = OsStr::new(path).encode_wide().collect();
     wide.push(0);
     wide.push(0);

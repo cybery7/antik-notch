@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LyricLine, MediaState } from "../types";
 import { getMediaState, isTauri, mediaControl } from "../lib/tauri";
 import { fetchSyncedLyrics } from "../lib/lyricsApi";
+import { DEFAULT_ACCENT, extractAlbumAccent, type AlbumAccent } from "../lib/albumColor";
 
 const EMPTY_MEDIA: MediaState = {
   hasSession: false,
@@ -39,6 +40,7 @@ export function useMedia() {
   const [media, setMedia] = useState<MediaState>(() => (isTauri() ? EMPTY_MEDIA : DEMO_MEDIA));
   const [lyrics, setLyrics] = useState<LyricLine[]>(() => (isTauri() ? [] : DEMO_LYRICS));
   const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [albumAccent, setAlbumAccent] = useState<AlbumAccent>(DEFAULT_ACCENT);
   const lastTrackKeyRef = useRef("");
   const lastRawPosRef = useRef<number>(-1);
 
@@ -132,6 +134,17 @@ export function useMedia() {
     };
   }, [media.hasSession, media.title, media.artist]);
 
+  // Extract dominant color from album art whenever track/cover changes
+  useEffect(() => {
+    let cancelled = false;
+    extractAlbumAccent(media.thumbnail, media.title || media.artist).then((accent) => {
+      if (!cancelled) setAlbumAccent(accent);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [media.thumbnail, media.title, media.artist]);
+
   const activeLyricIndex = useMemo(() => {
     if (lyrics.length === 0) return -1;
     let idx = 0;
@@ -144,6 +157,9 @@ export function useMedia() {
     }
     return idx;
   }, [lyrics, media.positionSecs]);
+
+  const activeLyricText =
+    activeLyricIndex >= 0 && lyrics[activeLyricIndex] ? lyrics[activeLyricIndex].text : "";
 
   const togglePlay = useCallback(async () => {
     if (isTauri()) {
@@ -181,6 +197,8 @@ export function useMedia() {
     lyrics,
     lyricsLoading,
     activeLyricIndex,
+    activeLyricText,
+    albumAccent,
     togglePlay,
     nextTrack,
     prevTrack,

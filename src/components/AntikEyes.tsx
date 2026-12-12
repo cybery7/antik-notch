@@ -1,37 +1,65 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CursorPoint } from "../types";
 import { isTauri, listenEvent } from "../lib/tauri";
 
 interface AntikEyesProps {
   tone?: "idle" | "working" | "done_blue" | "done_green" | "prayer";
   size?: "sm" | "md";
+  /** Triggers adorable `^ ^` smiling eyes (e.g. greeting or task completion) */
+  happy?: boolean;
 }
 
 /**
- * Zero-rerender playful glowing twin eyes for Antik Notch:
- * Updates DOM transforms directly via refs so cursor motion causes ZERO React re-renders!
+ * Zero-rerender playful glowing twin eyes for Antik Mascot:
  * - Natural randomized single & occasional double blinks
- * - Periodically glances toward the user's cursor, then drifts gently back to center
+ * - Periodically glances toward the user's cursor (direct DOM transform — 0 React re-renders!)
+ * - Morphs into cute `^ ^` smiling eyes on happy moments or periodic friendly hello!
  */
-export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
+export function AntikEyes({ tone = "idle", size = "md", happy = false }: AntikEyesProps) {
   const groupRef = useRef<HTMLDivElement | null>(null);
   const leftEyeRef = useRef<HTMLSpanElement | null>(null);
   const rightEyeRef = useRef<HTMLSpanElement | null>(null);
+
+  const [ambientSmile, setAmbientSmile] = useState(false);
 
   const cursorRef = useRef({ nx: 0, ny: 0.2 });
   const glancingRef = useRef(false);
   const blinkingRef = useRef(false);
   const lastQuickGlanceRef = useRef(0);
 
+  const isSmiling = happy || ambientSmile || tone === "done_green";
   const maxX = size === "md" ? 5.5 : 3.0;
   const maxY = size === "md" ? 2.4 : 1.4;
+
+  // Occasional friendly `^ ^` smile greeting every ~18-28s when idle
+  useEffect(() => {
+    if (size === "sm") return;
+    let schedId: number | null = null;
+    let endId: number | null = null;
+
+    const scheduleSmile = () => {
+      schedId = window.setTimeout(() => {
+        setAmbientSmile(true);
+        endId = window.setTimeout(() => {
+          setAmbientSmile(false);
+          scheduleSmile();
+        }, 1600);
+      }, 16000 + Math.random() * 14000);
+    };
+    scheduleSmile();
+
+    return () => {
+      if (schedId) window.clearTimeout(schedId);
+      if (endId) window.clearTimeout(endId);
+    };
+  }, [size]);
 
   useEffect(() => {
     const applyTransforms = () => {
       const group = groupRef.current;
       const left = leftEyeRef.current;
       const right = rightEyeRef.current;
-      if (!group || !left || !right) return;
+      if (!group) return;
 
       const { nx, ny } = cursorRef.current;
       const glancing = glancingRef.current;
@@ -41,11 +69,13 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
       const oy = glancing ? (ny - 0.15) * maxY : 0;
       group.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0)`;
 
-      const scaleY = blinking ? 0.12 : 1;
-      const lx = glancing ? 1 + (nx < 0 ? 0.08 : -0.05) : 1;
-      const rx = glancing ? 1 + (nx > 0 ? 0.08 : -0.05) : 1;
-      left.style.transform = `scale(${lx}, ${scaleY})`;
-      right.style.transform = `scale(${rx}, ${scaleY})`;
+      if (left && right) {
+        const scaleY = blinking ? 0.12 : 1;
+        const lx = glancing ? 1 + (nx < 0 ? 0.08 : -0.05) : 1;
+        const rx = glancing ? 1 + (nx > 0 ? 0.08 : -0.05) : 1;
+        left.style.transform = `scale(${lx}, ${scaleY})`;
+        right.style.transform = `scale(${rx}, ${scaleY})`;
+      }
     };
 
     let quickTimeout: number | null = null;
@@ -94,7 +124,6 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
       window.addEventListener("mousemove", onMouseMove, { passive: true });
     }
 
-    // Occasional ambient glance scheduler
     let glanceSched: number | null = null;
     let glanceEnd: number | null = null;
     const scheduleGlance = () => {
@@ -110,7 +139,6 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
     };
     scheduleGlance();
 
-    // Natural randomized blink scheduler
     let blinkSched: number | null = null;
     let b1: number | null = null;
     let b2: number | null = null;
@@ -154,6 +182,17 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
     };
   }, [maxX, maxY]);
 
+  const hexColor =
+    tone === "prayer"
+      ? "#6ee7b7"
+      : tone === "working"
+        ? "#67e8f9"
+        : tone === "done_blue"
+          ? "#5eead4"
+          : tone === "done_green"
+            ? "#86efac"
+            : "#dffef7";
+
   const colorClass =
     tone === "prayer"
       ? "bg-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
@@ -167,6 +206,8 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
 
   const dims = size === "md" ? "h-[9.5px] w-[7px]" : "h-[6.5px] w-[5px]";
   const gap = size === "md" ? "gap-2.5" : "gap-1";
+  const arcW = size === "md" ? 10 : 7;
+  const arcH = size === "md" ? 7 : 5;
 
   return (
     <div
@@ -176,16 +217,51 @@ export function AntikEyes({ tone = "idle", size = "md" }: AntikEyesProps) {
         transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
       }}
     >
-      <span
-        ref={leftEyeRef}
-        className={`block rounded-full transition-colors duration-300 ${dims} ${colorClass}`}
-        style={{ transition: "transform 110ms ease-out" }}
-      />
-      <span
-        ref={rightEyeRef}
-        className={`block rounded-full transition-colors duration-300 ${dims} ${colorClass}`}
-        style={{ transition: "transform 110ms ease-out" }}
-      />
+      {isSmiling ? (
+        <>
+          <svg
+            width={arcW}
+            height={arcH}
+            viewBox="0 0 12 8"
+            fill="none"
+            style={{ filter: `drop-shadow(0 0 5px ${hexColor})` }}
+          >
+            <path
+              d="M1.5 6.5C3 2.2 9 2.2 10.5 6.5"
+              stroke={hexColor}
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+          </svg>
+          <svg
+            width={arcW}
+            height={arcH}
+            viewBox="0 0 12 8"
+            fill="none"
+            style={{ filter: `drop-shadow(0 0 5px ${hexColor})` }}
+          >
+            <path
+              d="M1.5 6.5C3 2.2 9 2.2 10.5 6.5"
+              stroke={hexColor}
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+          </svg>
+        </>
+      ) : (
+        <>
+          <span
+            ref={leftEyeRef}
+            className={`block rounded-full transition-colors duration-300 ${dims} ${colorClass}`}
+            style={{ transition: "transform 110ms ease-out" }}
+          />
+          <span
+            ref={rightEyeRef}
+            className={`block rounded-full transition-colors duration-300 ${dims} ${colorClass}`}
+            style={{ transition: "transform 110ms ease-out" }}
+          />
+        </>
+      )}
     </div>
   );
 }

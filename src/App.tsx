@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Droplets, MoonStar, Play, X } from "lucide-react";
+import { Droplets, MoonStar, Music2, Orbit, Play, Volume2, X } from "lucide-react";
 import type { IslandTab, ShelfFileInfo, TodoColor, TodoFont, TodoItem } from "./types";
 import {
   copyShelfFile,
@@ -13,12 +13,14 @@ import {
   revealShelfFile,
   setAutostart,
   setIslandHitRegion,
+  startShelfDrag,
 } from "./lib/tauri";
 import { useAntigravity } from "./hooks/useAntigravity";
 import { useMedia } from "./hooks/useMedia";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { usePrayerTimes } from "./hooks/usePrayerTimes";
 import { useBattery } from "./hooks/useSystemVitals";
+import { useVolume } from "./hooks/useVolume";
 import { NotchCollapsed } from "./components/NotchCollapsed";
 import { TopStatusBar } from "./components/TopStatusBar";
 import { BottomDock } from "./components/BottomDock";
@@ -35,6 +37,17 @@ import { SettingsView } from "./components/SettingsView";
 const TODOS_KEY = "antik_todos_v1";
 const SHELF_KEY = "antik_shelf_v1";
 const HOVER_PREF_KEY = "antik_hover_open_v1";
+const DYNAMIC_LYRICS_KEY = "antik_dynamic_lyrics_v1";
+
+function loadDynamicLyricsPref(): boolean {
+  try {
+    const raw = localStorage.getItem(DYNAMIC_LYRICS_KEY);
+    if (raw !== null) return raw === "true";
+  } catch {
+    // Ignore
+  }
+  return true;
+}
 
 function loadShelfFiles(): ShelfFileInfo[] {
   try {
@@ -100,7 +113,9 @@ export function App() {
   const [expanded, setExpanded] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [hoverToOpen, setHoverToOpen] = useState<boolean>(loadHoverPref);
+  const [dynamicLyricsEnabled, setDynamicLyricsEnabled] = useState<boolean>(loadDynamicLyricsPref);
   const [autostart, setAutostartState] = useState(false);
+  const [mascotHappy, setMascotHappy] = useState(false);
   const [activeTab, setActiveTab] = useState<IslandTab>("home");
   const [tabDir, setTabDir] = useState<"next" | "prev">("next");
 
@@ -121,12 +136,22 @@ export function App() {
     runDemoSimulation,
   } = useAntigravity();
 
-  const { media, lyrics, lyricsLoading, activeLyricIndex, togglePlay, nextTrack, prevTrack } =
-    useMedia();
+  const {
+    media,
+    lyrics,
+    lyricsLoading,
+    activeLyricIndex,
+    activeLyricText,
+    albumAccent,
+    togglePlay,
+    nextTrack,
+    prevTrack,
+  } = useMedia();
 
   const focus = useFocusTimer();
   const prayer = usePrayerTimes();
   const battery = useBattery();
+  const { volume, hudVisible: volumeHudVisible, setLevel, toggleMute, showHudBriefly } = useVolume();
 
   // File Shelf state (persisted in localStorage)
   const [shelfFiles, setShelfFiles] = useState<ShelfFileInfo[]>(loadShelfFiles);
@@ -158,6 +183,23 @@ export function App() {
       // Ignore
     }
   }, [hoverToOpen]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DYNAMIC_LYRICS_KEY, String(dynamicLyricsEnabled));
+    } catch {
+      // Ignore
+    }
+  }, [dynamicLyricsEnabled]);
+
+  // Brief happy `^ ^` mascot smile when Antigravity finishes a task
+  useEffect(() => {
+    if (agent.status === "done_unread" || agent.status === "done_viewed") {
+      setMascotHappy(true);
+      const id = window.setTimeout(() => setMascotHappy(false), 2600);
+      return () => window.clearTimeout(id);
+    }
+  }, [agent.status]);
 
   useEffect(() => {
     getAutostart().then(setAutostartState);
@@ -224,21 +266,47 @@ export function App() {
 
   const hasBanner = Boolean(prayer.activeAlert || focus.waterToast);
 
-  // Compute exact dynamic target geometry for zero-stutter liquid morphing
+  // Compute exact dynamic target geometry for zero-stutter liquid morphing + Dynamic Lyrics + Split Bubble
   const hasLiveCollapsedActivity =
     agent.status !== "idle" ||
     Boolean(prayer.activeAlert) ||
     focus.isRunning ||
     media.isPlaying;
 
-  const collapsedWidth = prayer.activeAlert
-    ? 272
-    : hasLiveCollapsedActivity
-      ? 260
-      : 228;
+  const isDynamicLyricsActive =
+    !expanded &&
+    !volumeHudVisible &&
+    dynamicLyricsEnabled &&
+    media.isPlaying &&
+    Boolean(activeLyricText) &&
+    !prayer.activeAlert &&
+    agent.status !== "working";
+
+  // Split Live Activity detached bubble beside collapsed Notch (TwoCode / iPhone style)
+  const splitBubbleKind: "music" | "agent" | null =
+    !expanded && !volumeHudVisible
+      ? media.isPlaying && (focus.isRunning || agent.status !== "idle" || isDynamicLyricsActive)
+        ? "music"
+        : agent.status !== "idle" && focus.isRunning
+          ? "agent"
+          : null
+      : null;
+
+  const dynamicLyricsWidth = Math.min(468, Math.max(252, Math.round(92 + activeLyricText.length * 7.2)));
+
+  const collapsedWidth = volumeHudVisible
+    ? 258
+    : isDynamicLyricsActive
+      ? dynamicLyricsWidth
+      : prayer.activeAlert
+        ? 272
+        : hasLiveCollapsedActivity
+          ? 260
+          : 228;
   const expandedWidth = 652;
   const expandedHeight = hasBanner ? 260 : 222;
   const collapsedHeight = 36;
+  const hitCollapsedWidth = splitBubbleKind ? collapsedWidth + 92 : collapsedWidth;
 
   // Update Rust click-through hit region WITHOUT resizing the OS window (0 stutter!)
   useEffect(() => {
@@ -251,10 +319,10 @@ export function App() {
       setIslandHitRegion(true, expandedWidth, expandedHeight);
     } else {
       boundsTimerRef.current = window.setTimeout(() => {
-        setIslandHitRegion(false, collapsedWidth, collapsedHeight);
+        setIslandHitRegion(false, hitCollapsedWidth, collapsedHeight);
       }, 320);
     }
-  }, [inTauri, expanded, expandedWidth, expandedHeight, collapsedWidth, collapsedHeight]);
+  }, [inTauri, expanded, expandedWidth, expandedHeight, hitCollapsedWidth, collapsedHeight]);
 
   // Listen to native Rust pointer enter/leave on the notch hit region for instant zero-lag hover-open
   useEffect(() => {
@@ -493,7 +561,7 @@ export function App() {
     : "border-white/[0.12]";
 
   const islandContent = (
-    <div className="flex w-full flex-col items-center pt-0">
+    <div className="relative flex w-full items-start justify-center pt-0">
       {/* SINGLE PERSISTENT MORPHING SHELL — ZERO outer dark shadow, ZERO backdrop-blur, ZERO OS window resize */}
       <div
         onMouseEnter={handleShellMouseEnter}
@@ -522,10 +590,16 @@ export function App() {
             agent={agent}
             elapsedSecs={elapsedSecs}
             media={media}
+            albumAccent={albumAccent}
+            activeLyricText={activeLyricText}
+            showDynamicLyrics={dynamicLyricsEnabled}
             focusRunning={focus.isRunning}
             focusRemainingSecs={focus.remainingSecs}
             prayerAlert={prayer.activeAlert}
             battery={battery}
+            volume={volume}
+            volumeHudVisible={volumeHudVisible}
+            mascotHappy={mascotHappy}
             onExpand={() => {
               clearHoverTimers();
               setExpanded(true);
@@ -619,6 +693,7 @@ export function App() {
               agent={agent}
               elapsedSecs={elapsedSecs}
               media={media}
+              albumAccent={albumAccent}
               focusRunning={focus.isRunning}
               focusRemainingSecs={focus.remainingSecs}
               focusRemainingMins={focus.remainingMinsLabel}
@@ -648,9 +723,15 @@ export function App() {
               lyrics={lyrics}
               lyricsLoading={lyricsLoading}
               activeLyricIndex={activeLyricIndex}
+              albumAccent={albumAccent}
+              volume={volume}
+              dynamicLyricsEnabled={dynamicLyricsEnabled}
               onTogglePlay={togglePlay}
               onPrev={prevTrack}
               onNext={nextTrack}
+              onSetVolume={setLevel}
+              onToggleMute={toggleMute}
+              onToggleDynamicLyrics={() => setDynamicLyricsEnabled((v) => !v)}
             />
           )}
 
@@ -692,6 +773,7 @@ export function App() {
               onOpenFile={openShelfFile}
               onRevealFile={revealShelfFile}
               onCopyFile={copyShelfFile}
+              onStartDragOut={startShelfDrag}
               onPickNativeFiles={handlePickNativeFiles}
               onRemoveFile={(p) => setShelfFiles((prev) => prev.filter((f) => f.path !== p))}
               onClearAll={() => setShelfFiles([])}
@@ -739,6 +821,47 @@ export function App() {
           />
         </div>
       </div>
+
+      {/* Split Live Activity detached bubble beside collapsed Notch (TwoCode / iPhone style) */}
+      {splitBubbleKind && (
+        <button
+          type="button"
+          onClick={() => {
+            clearHoverTimers();
+            setExpanded(true);
+            setPinned(true);
+            setActiveTab(splitBubbleKind === "music" ? "music" : "antigravity");
+          }}
+          title={
+            splitBubbleKind === "music"
+              ? `${media.title || "Musiqa"} — ochish`
+              : "Antigravity — ochish"
+          }
+          style={
+            splitBubbleKind === "music"
+              ? {
+                  borderColor: albumAccent.borderColor,
+                  background: `radial-gradient(circle, rgba(${albumAccent.r},${albumAccent.g},${albumAccent.b},0.42), #06080d 78%)`,
+                }
+              : undefined
+          }
+          className="ml-2 mt-[1px] flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-full border border-cyan-400/35 bg-[#06080d] transition-transform duration-300 hover:scale-110 cursor-pointer"
+        >
+          {splitBubbleKind === "music" ? (
+            media.thumbnail ? (
+              <img
+                src={media.thumbnail}
+                alt={media.title}
+                className="h-full w-full object-cover animate-orbit"
+              />
+            ) : (
+              <Music2 className="h-4 w-4" style={{ color: albumAccent.softText }} />
+            )
+          ) : (
+            <Orbit className="h-4 w-4 text-cyan-300 animate-orbit-fast" />
+          )}
+        </button>
+      )}
     </div>
   );
 
@@ -765,6 +888,18 @@ export function App() {
         >
           <Play className="h-3 w-3 fill-current" />
           Antigravity Demo
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setExpanded(false);
+            setLevel(Math.min(100, (volume.level + 12) % 104));
+            showHudBriefly();
+          }}
+          className="flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 font-medium text-white hover:bg-white/20 transition cursor-pointer"
+        >
+          <Volume2 className="h-3 w-3" />
+          Ovoz HUD
         </button>
       </div>
     </div>

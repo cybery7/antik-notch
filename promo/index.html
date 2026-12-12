@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antik — 9:16 Reels / TikTok Reklama Studiyasi</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, #0f172a 0%, #05070c 70%);
+        color: #f8fafc;
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: auto 380px;
+        gap: 32px;
+        align-items: center;
+        max-width: 960px;
+        width: 100%;
+      }
+      .phone-frame {
+        position: relative;
+        width: 340px;
+        aspect-ratio: 9 / 16;
+        border-radius: 30px;
+        overflow: hidden;
+        border: 2px solid rgba(103, 232, 249, 0.25);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8), 0 0 50px rgba(6, 182, 212, 0.14);
+        background: #05070c;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .panel {
+        background: rgba(11, 16, 27, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 22px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #94a3b8;
+        line-height: 1.5;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #a5f3fc;
+        background: rgba(6, 182, 212, 0.18);
+        border: 1px solid rgba(34, 211, 238, 0.35);
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 12px 16px;
+        border-radius: 13px;
+        cursor: pointer;
+        transition: all 160ms ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .btn:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.14);
+        transform: translateY(-1px);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #06b6d4, #6366f1);
+        border-color: rgba(165, 243, 252, 0.5);
+        box-shadow: 0 10px 28px rgba(6, 182, 212, 0.3);
+      }
+      .btn-primary:hover:not(:disabled) {
+        filter: brightness(1.1);
+      }
+      .progress-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .progress-bar {
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #22d3ee, #a78bfa);
+        transition: width 80ms linear;
+      }
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #94a3b8;
+        font-variant-numeric: tabular-nums;
+      }
+      .status {
+        font-size: 12.5px;
+        color: #67e8f9;
+        min-height: 18px;
+      }
+      @media (max-width: 800px) {
+        .layout { grid-template-columns: 1fr; justify-items: center; }
+        .panel { width: 100%; max-width: 380px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <div class="phone-frame">
+        <canvas id="stage" width="1080" height="1920"></canvas>
+      </div>
+
+      <div class="panel">
+        <span class="badge">🎬 1080×1920 · 60 FPS · O‘ZBEK TILIDA</span>
+        <div>
+          <h1>Antik Reklama Studiyasi</h1>
+          <p>
+            Instagram Reels, TikTok va Telegram uchun 25 soniyalik tayyor 9:16 promo video.
+            To‘g‘ridan-to‘g‘ri HD formatda yuklab oling!
+          </p>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-bar"><div id="pFill" class="progress-fill"></div></div>
+          <div class="meta">
+            <span id="timeTxt">00:00 / 00:25</span>
+            <span id="fmtTxt">HD 1080p</span>
+          </div>
+        </div>
+
+        <button id="btnRecordAudio" class="btn btn-primary">
+          ⏺ HD Video yuklab olish (Musiqa + SFX bilan)
+        </button>
+
+        <button id="btnRecordSilent" class="btn">
+          🔇 Ovoziz yuklab olish (Reels trend musiqa uchun)
+        </button>
+
+        <button id="btnPreview" class="btn">▶ Oldindan ko‘rish (Preview)</button>
+
+        <button id="btnCover" class="btn">🖼 Reels Muqova (1080×1920 PNG)</button>
+
+        <div id="statusTxt" class="status">Tayyor! Tugmalardan birini bosing.</div>
+      </div>
+    </div>
+
+    <script src="./logo-b64.js"></script>
+    <script src="./audio.js"></script>
+    <script src="./renderer.js"></script>
+    <script>
+      const canvas = document.getElementById("stage");
+      const renderer = new window.AntikPromoRenderer(canvas);
+      const audioEngine = new window.AntikPromoAudio();
+
+      const pFill = document.getElementById("pFill");
+      const timeTxt = document.getElementById("timeTxt");
+      const fmtTxt = document.getElementById("fmtTxt");
+      const statusTxt = document.getElementById("statusTxt");
+      const btnRecordAudio = document.getElementById("btnRecordAudio");
+      const btnRecordSilent = document.getElementById("btnRecordSilent");
+      const btnPreview = document.getElementById("btnPreview");
+      const btnCover = document.getElementById("btnCover");
+
+      let rafId = null;
+      let isBusy = false;
+
+      function pickMimeType() {
+        const candidates = [
+          { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4" },
+          { mime: "video/mp4", ext: "mp4" },
+          { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
+          { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
+          { mime: "video/webm", ext: "webm" },
+        ];
+        for (const c of candidates) {
+          if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(c.mime)) {
+            return c;
+          }
+        }
+        return { mime: "", ext: "webm" };
+      }
+
+      const chosenFormat = pickMimeType();
+      fmtTxt.textContent = `1080×1920 · ${chosenFormat.ext.toUpperCase()}`;
+
+      // Draw crisp initial cover frame once logo loads
+      setTimeout(() => renderer.render(3.6), 120);
+
+      function setButtons(disabled) {
+        btnRecordAudio.disabled = disabled;
+        btnRecordSilent.disabled = disabled;
+        btnPreview.disabled = disabled;
+        btnCover.disabled = disabled;
+      }
+
+      function playTimeline({ record = false, withAudio = true }) {
+        if (isBusy) return;
+        isBusy = true;
+        setButtons(true);
+        if (rafId) cancelAnimationFrame(rafId);
+
+        let recorder = null;
+        let chunks = [];
+
+        const videoStream = canvas.captureStream(60);
+        let combinedStream = videoStream;
+
+        if (withAudio) {
+          const audioStream = audioEngine.init();
+          audioEngine.scheduleAll(renderer.DURATION);
+          combinedStream = new MediaStream([
+            ...videoStream.getVideoTracks(),
+            ...audioStream.getAudioTracks(),
+          ]);
+        }
+
+        if (record) {
+          const opts = chosenFormat.mime
+            ? { mimeType: chosenFormat.mime, videoBitsPerSecond: 12_000_000 }
+            : { videoBitsPerSecond: 12_000_000 };
+          recorder = new MediaRecorder(combinedStream, opts);
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          };
+          recorder.onstop = () => {
+            const blob = new Blob(chunks, { type: chosenFormat.mime || "video/webm" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `antik-reels-uz-${withAudio ? "ovozli" : "ovozsiz"}.${chosenFormat.ext}`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            statusTxt.textContent = `✓ Tayyor! Video (${(blob.size / 1048576).toFixed(1)} MB) yuklab olindi!`;
+            audioEngine.stop();
+            isBusy = false;
+            setButtons(false);
+          };
+          recorder.start(250);
+          statusTxt.textContent = "⏺ Yozib olinmoqda (25 soniya) — oynani yopmang...";
+        } else {
+          statusTxt.textContent = "▶ Oldindan ko‘rilmoqda...";
+        }
+
+        const startPerf = performance.now();
+        function step(now) {
+          const t = (now - startPerf) / 1000;
+          const clamped = Math.min(renderer.DURATION, t);
+          renderer.render(clamped);
+
+          const pct = (clamped / renderer.DURATION) * 100;
+          pFill.style.width = `${pct.toFixed(1)}%`;
+          timeTxt.textContent = `00:${String(Math.floor(clamped)).padStart(2, "0")} / 00:25`;
+
+          if (t < renderer.DURATION) {
+            rafId = requestAnimationFrame(step);
+          } else {
+            if (recorder && recorder.state !== "inactive") {
+              recorder.stop();
+            } else {
+              audioEngine.stop();
+              statusTxt.textContent = "✓ Ko‘rish yakunlandi!";
+              isBusy = false;
+              setButtons(false);
+            }
+          }
+        }
+        rafId = requestAnimationFrame(step);
+      }
+
+      btnRecordAudio.addEventListener("click", () =>
+        playTimeline({ record: true, withAudio: true })
+      );
+      btnRecordSilent.addEventListener("click", () =>
+        playTimeline({ record: true, withAudio: false })
+      );
+      btnPreview.addEventListener("click", () =>
+        playTimeline({ record: false, withAudio: true })
+      );
+      btnCover.addEventListener("click", () => {
+        renderer.render(3.8);
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = "antik-reels-muqova-1080x1920.png";
+        a.click();
+        statusTxt.textContent = "✓ 1080×1920 PNG muqova yuklab olindi!";
+      });
+    </script>
+  </body>
+</html>

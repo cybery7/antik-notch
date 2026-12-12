@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -6,6 +6,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  GripVertical,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -19,6 +20,7 @@ interface ShelfViewProps {
   onOpenFile: (path: string) => void;
   onRevealFile: (path: string) => void;
   onCopyFile: (path: string) => Promise<boolean>;
+  onStartDragOut: (path: string) => void;
   onPickNativeFiles: () => void;
   onRemoveFile: (path: string) => void;
   onClearAll: () => void;
@@ -31,6 +33,7 @@ export function ShelfView({
   onOpenFile,
   onRevealFile,
   onCopyFile,
+  onStartDragOut,
   onPickNativeFiles,
   onRemoveFile,
   onClearAll,
@@ -38,6 +41,8 @@ export function ShelfView({
 }: ShelfViewProps) {
   const inTauri = isTauri();
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
+  const [draggingOutPath, setDraggingOutPath] = useState<string | null>(null);
+  const dragOriginRef = useRef<{ x: number; y: number; path: string } | null>(null);
 
   const handleCopy = async (path: string) => {
     const ok = await onCopyFile(path);
@@ -49,8 +54,36 @@ export function ShelfView({
     }
   };
 
+  // Trigger real Windows OS Drag-Out when user drags a file card more than 5px!
+  const handleCardMouseDown = (e: React.MouseEvent, path: string) => {
+    if (!inTauri || e.button !== 0) return;
+    // Don't start drag when clicking action buttons
+    if ((e.target as HTMLElement).closest("button")) return;
+    dragOriginRef.current = { x: e.clientX, y: e.clientY, path };
+  };
+
+  const handleCardMouseMove = (e: React.MouseEvent) => {
+    const origin = dragOriginRef.current;
+    if (!origin) return;
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 5) {
+      const targetPath = origin.path;
+      dragOriginRef.current = null;
+      setDraggingOutPath(targetPath);
+      onStartDragOut(targetPath);
+      window.setTimeout(() => setDraggingOutPath(null), 900);
+    }
+  };
+
+  const handleCardMouseUp = () => {
+    dragOriginRef.current = null;
+  };
+
   return (
-    <div className="px-3.5 py-2 h-[150px]">
+    <div
+      className="px-3.5 py-2 h-[150px]"
+      onMouseMove={handleCardMouseMove}
+      onMouseUp={handleCardMouseUp}
+    >
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -71,11 +104,15 @@ export function ShelfView({
             <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">
               {files.length}
             </span>
-            {copiedPath && (
+            {copiedPath ? (
               <span className="rounded-md bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-200">
-                Nusxalandi — istalgan joyda Ctrl+V bosing!
+                Nusxalandi — Ctrl+V bosing!
               </span>
-            )}
+            ) : files.length > 0 ? (
+              <span className="text-[9.5px] font-normal text-cyan-200/60">
+                Sudrab tashlang yoki Olish bosing
+              </span>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-2">
@@ -119,42 +156,63 @@ export function ShelfView({
               Fayllarni orolcha ustiga tortib tashlang (Drag & Drop)
             </div>
             <div className="text-[9.5px] text-white/40">
-              Keyin 1 bosishda nusxalab (Ctrl+V) istalgan ilova yoki papkaga tashlashingiz mumkin
+              Saqlangan faylni sichqoncha bilan sudrab chiqaring yoki Ctrl+V bilan oling
             </div>
           </div>
         ) : (
           <div className="flex gap-2 overflow-x-auto thin-scroll py-1">
             {files.map((file) => {
               const isCopied = copiedPath === file.path;
+              const isDraggingOut = draggingOutPath === file.path;
               return (
                 <div
                   key={file.path}
-                  className="group relative flex w-[148px] shrink-0 flex-col justify-between rounded-xl bg-white/[0.05] border border-white/[0.09] p-2 hover:bg-white/[0.09] transition"
+                  onMouseDown={(e) => handleCardMouseDown(e, file.path)}
+                  onDoubleClick={() => onOpenFile(file.path)}
+                  title="Boshqa ilovaga sudrab olib chiqing (Drag-Out) yoki ikki marta bosing"
+                  className={`group relative flex w-[152px] shrink-0 flex-col justify-between rounded-xl border p-2 transition select-none cursor-grab active:cursor-grabbing ${
+                    isDraggingOut
+                      ? "bg-cyan-500/20 border-cyan-400/50 scale-95"
+                      : "bg-white/[0.05] border-white/[0.09] hover:bg-white/[0.09]"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/20 text-cyan-300 shrink-0">
-                      {file.isDir ? (
-                        <Folder className="h-3.5 w-3.5" />
-                      ) : (
-                        <FileText className="h-3.5 w-3.5" />
-                      )}
-                    </div>
+                    {/* Real Image Preview Thumbnail or File/Folder Icon */}
+                    {file.thumbnail ? (
+                      <img
+                        src={file.thumbnail}
+                        alt={file.name}
+                        draggable={false}
+                        className="h-8 w-8 rounded-lg object-cover ring-1 ring-white/20 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg shrink-0 ${
+                          file.isDir
+                            ? "bg-amber-500/20 text-amber-300"
+                            : "bg-cyan-500/20 text-cyan-300"
+                        }`}
+                      >
+                        {file.isDir ? (
+                          <Folder className="h-4 w-4" />
+                        ) : (
+                          <FileText className="h-4 w-4" />
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={() => handleCopy(file.path)}
-                        title="Faylni nusxalash (istalgan joyda Ctrl+V)"
+                        title="Nusxalash (Ctrl+V)"
                         className={`rounded p-1 transition cursor-pointer ${
                           isCopied
                             ? "bg-emerald-500/25 text-emerald-300"
                             : "hover:bg-cyan-500/25 text-cyan-200"
                         }`}
                       >
-                        {isCopied ? (
-                          <Check className="h-3 w-3" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
+                        {isCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                       </button>
                       <button
                         type="button"
@@ -182,11 +240,15 @@ export function ShelfView({
                       </button>
                     </div>
                   </div>
+
                   <div className="mt-1.5">
-                    <div className="truncate text-[11px] font-medium text-white" title={file.name}>
-                      {file.name}
+                    <div className="flex items-center gap-1">
+                      <GripVertical className="h-3 w-3 text-white/30 shrink-0" />
+                      <div className="truncate text-[11px] font-medium text-white" title={file.name}>
+                        {file.name}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between text-[9.5px] text-white/45">
+                    <div className="flex items-center justify-between text-[9.5px] text-white/45 pl-4">
                       <span>{file.isDir ? "Papka" : formatBytes(file.sizeBytes)}</span>
                       <button
                         type="button"

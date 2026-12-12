@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { AgentSnapshot, IslandTab, MediaState, UzCity } from "../types";
 import type { NextPrayerInfo } from "../lib/prayerApi";
+import type { AlbumAccent } from "../lib/albumColor";
 import {
   formatElapsed,
   formatTimerMMSS,
@@ -22,6 +23,7 @@ interface HomeViewProps {
   agent: AgentSnapshot;
   elapsedSecs: number;
   media: MediaState;
+  albumAccent: AlbumAccent;
   focusRunning: boolean;
   focusRemainingSecs: number;
   focusRemainingMins: number;
@@ -38,6 +40,7 @@ export function HomeView({
   agent,
   elapsedSecs,
   media,
+  albumAccent,
   focusRunning,
   focusRemainingSecs,
   focusRemainingMins,
@@ -206,16 +209,22 @@ export function HomeView({
 
         {/* Bottom 2 Split Cards: Music + Focus/Water */}
         <div className="grid flex-1 grid-cols-2 gap-2">
-          {/* Music Card */}
+          {/* Music Card — glows in live album art color when playing */}
           <div
             onClick={() => onSelectTab("music")}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => e.key === "Enter" && onSelectTab("music")}
-            className={`flex flex-col justify-between rounded-2xl border p-2.5 transition-all duration-400 hover:brightness-110 cursor-pointer ${
+            style={
               media.isPlaying
-                ? "antik-card-music-active border-rose-400/35"
-                : "antik-card-music border-white/[0.08]"
+                ? {
+                    background: albumAccent.bgGradient,
+                    borderColor: albumAccent.borderColor,
+                  }
+                : undefined
+            }
+            className={`flex flex-col justify-between rounded-2xl border p-2.5 transition-all duration-500 hover:brightness-110 cursor-pointer ${
+              media.isPlaying ? "" : "antik-card-music border-white/[0.08]"
             }`}
           >
             <div className="flex items-center justify-between">
