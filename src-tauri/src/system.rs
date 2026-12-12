@@ -107,7 +107,39 @@ pub fn read_battery_info() -> BatteryInfo {
     info
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn read_battery_info() -> BatteryInfo {
+    let mut info = BatteryInfo::default();
+    let Ok(entries) = std::fs::read_dir("/sys/class/power_supply") else {
+        return info;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_battery = name.starts_with("BAT")
+            || std::fs::read_to_string(path.join("type"))
+                .map(|t| t.trim().eq_ignore_ascii_case("Battery"))
+                .unwrap_or(false);
+        if !is_battery {
+            continue;
+        }
+
+        if let Ok(cap_str) = std::fs::read_to_string(path.join("capacity")) {
+            if let Ok(cap) = cap_str.trim().parse::<u8>() {
+                info.has_battery = true;
+                info.battery_percent = cap.min(100);
+                info.is_charging = std::fs::read_to_string(path.join("status"))
+                    .map(|s| s.trim().eq_ignore_ascii_case("Charging"))
+                    .unwrap_or(false);
+                break;
+            }
+        }
+    }
+    info
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn read_battery_info() -> BatteryInfo {
     BatteryInfo::default()
 }
@@ -190,10 +222,80 @@ pub fn start_cursor_hit_loop(window: WebviewWindow, hit_state: Arc<Mutex<IslandH
     });
 }
 
-#[cfg(not(target_os = "windows"))]
+/// Native Linux cursor tracker (X11 click-through + AntikEyes; safe fallback on pure Wayland)
+#[cfg(target_os = "linux")]
+pub fn start_cursor_hit_loop(window: WebviewWindow, hit_state: Arc<Mutex<IslandHitState>>) {
+    std::thread::spawn(move || {
+        let mut ignoring = false;
+        let mut last_emitted_nx = 0.0f32;
+        let mut last_emitted_ny = 0.0f32;
+        let mut tick_count: u32 = 0;
+        let mut fail_streak: u32 = 0;
+
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            tick_count = tick_count.wrapping_add(1);
+
+            let Ok(pt) = window.cursor_position() else {
+                fail_streak = fail_streak.saturating_add(1);
+                // On pure Wayland where global cursor_position is restricted, keep window interactive
+                if fail_streak >= 10 && ignoring {
+                    ignoring = false;
+                    let _ = window.set_ignore_cursor_events(false);
+                }
+                continue;
+            };
+            fail_streak = 0;
+
+            let Some(monitor) = window.primary_monitor().ok().flatten() else {
+                continue;
+            };
+            let scale = monitor.scale_factor();
+            let mon_pos = monitor.position();
+            let sw_phys = (monitor.size().width.max(1)) as f64;
+            let sh_phys = (monitor.size().height.max(1)) as f64;
+
+            let (_expanded, active_w, active_h) = hit_state
+                .lock()
+                .map(|s| (s.expanded, s.width * scale, s.height * scale))
+                .unwrap_or((false, 236.0 * scale, 40.0 * scale));
+
+            let half_w = active_w / 2.0 + 8.0 * scale;
+            let center_x = mon_pos.x as f64 + sw_phys / 2.0;
+            let top_y = mon_pos.y as f64;
+            let inside = pt.x >= (center_x - half_w)
+                && pt.x <= (center_x + half_w)
+                && pt.y >= top_y
+                && pt.y <= (top_y + active_h + 8.0 * scale);
+
+            let should_ignore = !inside;
+            if should_ignore != ignoring {
+                ignoring = should_ignore;
+                let _ = window.set_ignore_cursor_events(ignoring);
+                let _ = window.emit("notch-pointer", inside);
+            }
+
+            if tick_count % 3 == 0 {
+                let rel_x = (pt.x - mon_pos.x as f64) / sw_phys;
+                let rel_y = (pt.y - top_y) / sh_phys;
+                let nx = ((rel_x * 2.0 - 1.0) as f32).clamp(-1.0, 1.0);
+                let ny = (rel_y as f32).clamp(0.0, 1.0);
+                if (nx - last_emitted_nx).abs() > 0.03 || (ny - last_emitted_ny).abs() > 0.03 {
+                    last_emitted_nx = nx;
+                    last_emitted_ny = ny;
+                    let _ = window.emit("cursor-pos", CursorPoint { nx, ny });
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn start_cursor_hit_loop(_window: WebviewWindow, _hit_state: Arc<Mutex<IslandHitState>>) {}
 
+#[cfg(target_os = "windows")]
 const AUTOSTART_REG_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(target_os = "windows")]
 const AUTOSTART_VALUE_NAME: &str = "AntikNotch";
 
 #[cfg(target_os = "windows")]
@@ -210,7 +312,19 @@ pub fn is_autostart_enabled() -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+fn linux_autostart_file() -> Option<std::path::PathBuf> {
+    dirs::config_dir().map(|d| d.join("autostart").join("antik-notch.desktop"))
+}
+
+#[cfg(target_os = "linux")]
+pub fn is_autostart_enabled() -> bool {
+    linux_autostart_file()
+        .map(|p| p.exists())
+        .unwrap_or(false)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn is_autostart_enabled() -> bool {
     false
 }
@@ -253,7 +367,36 @@ pub fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
+    let desktop_path = linux_autostart_file()
+        .ok_or_else(|| "Autostart papkasini topib bo‘lmadi".to_string())?;
+
+    if enabled {
+        if let Some(parent) = desktop_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        // Inside an AppImage, $APPIMAGE holds the permanent path instead of /tmp/.mount_...
+        let exec_path = std::env::var("APPIMAGE").unwrap_or_else(|_| {
+            std::env::current_exe()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|_| "antik-notch".to_string())
+        });
+        let content = format!(
+            "[Desktop Entry]\nType=Application\nName=Antik\nComment=Google Antigravity Dynamic Island\nExec=\"{}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+            exec_path
+        );
+        std::fs::write(&desktop_path, content).map_err(|e| e.to_string())?;
+        Ok(true)
+    } else {
+        if desktop_path.exists() {
+            let _ = std::fs::remove_file(&desktop_path);
+        }
+        Ok(false)
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn set_autostart_enabled(_enabled: bool) -> Result<bool, String> {
     Ok(false)
 }

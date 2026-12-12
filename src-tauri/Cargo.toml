@@ -1,8 +1,8 @@
 [package]
 name = "antik-notch"
-version = "2.1.0"
-description = "Antik — Google Antigravity uchun Windows Dynamic Island / Notch ilovasi"
-authors = ["Antik Contributors"]
+version = "2.2.0"
+description = "Antik — Google Antigravity uchun Windows va Linux Dynamic Island / Notch ilovasi"
+authors = ["Aliakbar"]
 license = "MIT"
 edition = "2021"
 

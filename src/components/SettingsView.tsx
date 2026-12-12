@@ -114,7 +114,7 @@ export function SettingsView({
 
         {/* Right: Autostart + Hover-to-open + Prayer reminder */}
         <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0b0e16] p-2.5">
-          {/* Windows Autostart switch */}
+          {/* OS Autostart switch */}
           <button
             type="button"
             onClick={onToggleAutostart}
@@ -127,7 +127,7 @@ export function SettingsView({
                 }`}
               />
               <span className="text-[10.5px] font-semibold text-white truncate">
-                Windows bilan ochilish
+                Tizim bilan ochilish
               </span>
             </div>
             <span
@@ -190,7 +190,7 @@ export function SettingsView({
               </div>
             </div>
             <div className="flex items-center justify-between pt-0.5 text-[9px] text-white/35">
-              <span className="font-mono">Antik v2.1</span>
+              <span className="font-mono">Antik v2.2</span>
               <span className="tracking-wide text-white/45 font-medium">by Aliakbar</span>
             </div>
           </div>

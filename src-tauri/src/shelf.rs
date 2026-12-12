@@ -97,13 +97,28 @@ pub fn start_native_drag(window: &WebviewWindow, path: String) -> Result<(), Str
     window
         .run_on_main_thread(move || {
             let item = drag::DragItem::Files(vec![canonical]);
-            let _ = drag::start_drag(
-                &win_for_drag,
-                item,
-                preview,
-                |_res, _pos| {},
-                drag::Options::default(),
-            );
+            #[cfg(target_os = "linux")]
+            {
+                if let Ok(gtk_win) = win_for_drag.gtk_window() {
+                    let _ = drag::start_drag(
+                        &gtk_win,
+                        item,
+                        preview,
+                        |_res, _pos| {},
+                        drag::Options::default(),
+                    );
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let _ = drag::start_drag(
+                    &win_for_drag,
+                    item,
+                    preview,
+                    |_res, _pos| {},
+                    drag::Options::default(),
+                );
+            }
         })
         .map_err(|e| e.to_string())
 }
@@ -120,7 +135,18 @@ pub fn open_in_default_app(path: &str) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        if !Path::new(path).exists() {
+            return Err("Fayl topilmadi".to_string());
+        }
+        Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         let _ = path;
         Ok(())
@@ -139,7 +165,41 @@ pub fn reveal_file_in_explorer(path: &str) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        let p = Path::new(path);
+        if !p.exists() {
+            return Err("Fayl topilmadi".to_string());
+        }
+        let canonical = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let uri = format!("file://{}", canonical.display());
+        let dbus_ok = Command::new("gdbus")
+            .args([
+                "call",
+                "--session",
+                "--dest",
+                "org.freedesktop.FileManager1",
+                "--object-path",
+                "/org/freedesktop/FileManager1",
+                "--method",
+                "org.freedesktop.FileManager1.ShowItems",
+                &format!("['{}']", uri.replace('\'', "\\'")),
+                "",
+            ])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+
+        if !dbus_ok {
+            let target = p.parent().unwrap_or(p);
+            Command::new("xdg-open")
+                .arg(target)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         let _ = path;
         Ok(())
@@ -206,7 +266,75 @@ pub fn copy_file_to_clipboard(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn copy_file_to_clipboard(path: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let p = Path::new(path);
+    if !p.exists() {
+        return Err("Fayl topilmadi".to_string());
+    }
+    let canonical = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let encoded: String = canonical
+        .to_string_lossy()
+        .chars()
+        .map(|c| match c {
+            ' ' => "%20".to_string(),
+            '#' => "%23".to_string(),
+            '?' => "%3F".to_string(),
+            '%' => "%25".to_string(),
+            _ => c.to_string(),
+        })
+        .collect();
+    let uri_list = format!("file://{}\n", encoded);
+
+    // 1. Wayland: wl-copy
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        if let Ok(mut child) = Command::new("wl-copy")
+            .args(["--type", "text/uri-list"])
+            .stdin(Stdio::piped())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(uri_list.as_bytes());
+            }
+            if child.wait().map(|s| s.success()).unwrap_or(false) {
+                return Ok(());
+            }
+        }
+    }
+
+    // 2. X11: xclip
+    if let Ok(mut child) = Command::new("xclip")
+        .args(["-selection", "clipboard", "-t", "text/uri-list"])
+        .stdin(Stdio::piped())
+        .spawn()
+    {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(uri_list.as_bytes());
+        }
+        if child.wait().map(|s| s.success()).unwrap_or(false) {
+            return Ok(());
+        }
+    }
+
+    // 3. Fallback: xsel (plain path)
+    if let Ok(mut child) = Command::new("xsel")
+        .args(["--clipboard", "--input"])
+        .stdin(Stdio::piped())
+        .spawn()
+    {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(canonical.to_string_lossy().as_bytes());
+        }
+        let _ = child.wait();
+    }
+
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn copy_file_to_clipboard(_path: &str) -> Result<(), String> {
     Ok(())
 }
@@ -245,7 +373,56 @@ if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     inspect_files(paths)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn pick_files_dialog() -> Vec<ShelfFileInfo> {
+    // 1. GTK/GNOME standard: zenity
+    if let Ok(output) = Command::new("zenity")
+        .args([
+            "--file-selection",
+            "--multiple",
+            "--separator=\n",
+            "--title=Antik — Fayl javoniga fayl tanlang",
+        ])
+        .output()
+    {
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let paths: Vec<String> = text
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            return inspect_files(paths);
+        }
+        return Vec::new();
+    }
+
+    // 2. KDE Plasma fallback: kdialog
+    if let Ok(output) = Command::new("kdialog")
+        .args([
+            "--getopenfilename",
+            "--multiple",
+            "--separate-output",
+            "--title",
+            "Antik — Fayl javoniga fayl tanlang",
+        ])
+        .output()
+    {
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let paths: Vec<String> = text
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            return inspect_files(paths);
+        }
+    }
+
+    Vec::new()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn pick_files_dialog() -> Vec<ShelfFileInfo> {
     Vec::new()
 }

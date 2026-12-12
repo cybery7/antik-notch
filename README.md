@@ -1,6 +1,6 @@
 # Antik (`antik-notch`)
 
-**Antik** — Google **Antigravity** (App, IDE va `agy` CLI) uchun yaratilgan, ekran tepasida **Dynamic Island / Notch** uslubida ishlovchi, yengil va o‘zbek tilidagi **Windows** ilovasi (**Tauri v2 + Rust + React + TypeScript**).
+**Antik** — Google **Antigravity** (App, IDE va `agy` CLI) uchun yaratilgan, ekran tepasida **Dynamic Island / Notch** uslubida ishlovchi, yengil va o‘zbek tilidagi **Windows va Linux** ilovasi (**Tauri v2 + Rust + React + TypeScript**).
 
 ---
 
@@ -42,28 +42,38 @@
 
 ---
 
-## Yuklab olish (Windows `.exe`)
+## Yuklab olish (Windows & Linux)
 
 Tayyor o‘rnatuvchi fayllarni [GitHub Releases](../../releases) bo‘limidan yuklab oling:
-- **`Antik_2.1.0_x64-setup.exe`** — standart Windows o‘rnatuvchi
+
+### Windows
+- **`Antik_2.2.0_x64-setup.exe`** — standart Windows o‘rnatuvchi
 - **`Antik-portable.exe`** — o‘rnatmasdan ishga tushirish uchun portativ fayl
+- **`Antik_2.2.0_x64_en-US.msi`** — korporativ MSI o‘rnatuvchi
+
+### Linux
+- **`Antik_2.2.0_amd64.AppImage`** — barcha Linux distrolari uchun portativ fayl (`chmod +x Antik_*.AppImage && ./Antik_*.AppImage`)
+- **`Antik_2.2.0_amd64.deb`** — Ubuntu / Debian / Linux Mint / Pop!_OS uchun (`sudo apt install ./Antik_*.deb`)
+- **`Antik-2.2.0-1.x86_64.rpm`** — Fedora / openSUSE / RHEL uchun (`sudo dnf install ./Antik-*.rpm`)
+
+> **Linux eslatmasi:** Musiqa boshqaruvi (`MPRIS`) uchun `playerctl` (yoki tizim `gdbus`), ovoz boshqaruvi uchun PipeWire (`wpctl`) yoki PulseAudio (`pactl`), fayl tanlash uchun `zenity` / `kdialog` ishlatiladi. X11 sessiyasida kursor kuzatuvi va click-through to‘liq ishlaydi; Wayland’da esa xavfsizlik sababli Orolcha to‘g‘ridan-to‘g‘ri bosish / `Ctrl+Alt+T` bilan boshqariladi.
 
 ---
 
 ## Ishlab chiqish va yig‘ish (Build)
 
 ```bash
-git clone https://github.com/Aliakbar4k/antik-notch.git
+git clone https://github.com/cybery7/antik-notch.git
 cd antik-notch
 npm install
 
 # Brauzerda ko'rish (Rust shart emas):
 npm run dev
 
-# To'liq Windows Tauri ilovasi:
+# To'liq Tauri ilovasi (Windows / Linux):
 npm run tauri:dev
 
-# .exe / .msi yig'ish:
+# Installer / paket yig'ish:
 npm run tauri:build
 ```
 

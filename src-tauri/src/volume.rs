@@ -55,7 +55,56 @@ pub fn read_system_volume() -> VolumeState {
     .unwrap_or_default()
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn read_system_volume() -> VolumeState {
+    use std::process::Command;
+
+    // 1. Primary: PipeWire (wpctl)
+    if let Ok(out) = Command::new("wpctl")
+        .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
+        .output()
+    {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let muted = text.contains("[MUTED]");
+            for token in text.split_whitespace() {
+                if let Ok(val) = token.parse::<f32>() {
+                    let level = (val.clamp(0.0, 1.5) * 100.0).round().min(100.0) as u8;
+                    return VolumeState { level, muted };
+                }
+            }
+        }
+    }
+
+    // 2. Fallback: PulseAudio (pactl)
+    if let Ok(out) = Command::new("pactl")
+        .args(["get-sink-volume", "@DEFAULT_SINK@"])
+        .output()
+    {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let mut level = 50u8;
+            for token in text.split_whitespace() {
+                if let Some(num) = token.strip_suffix('%') {
+                    if let Ok(parsed) = num.parse::<u16>() {
+                        level = parsed.min(100) as u8;
+                        break;
+                    }
+                }
+            }
+            let muted = Command::new("pactl")
+                .args(["get-sink-mute", "@DEFAULT_SINK@"])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).contains("yes"))
+                .unwrap_or(false);
+            return VolumeState { level, muted };
+        }
+    }
+
+    VolumeState::default()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn read_system_volume() -> VolumeState {
     VolumeState::default()
 }
@@ -78,7 +127,48 @@ pub fn write_system_volume(level: u8) -> Result<VolumeState, String> {
     })
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn write_system_volume(level: u8) -> Result<VolumeState, String> {
+    use std::process::Command;
+
+    let clamped = level.min(100);
+    let pct = format!("{}%", clamped);
+
+    if let Ok(out) = Command::new("wpctl")
+        .args(["set-volume", "@DEFAULT_AUDIO_SINK@", &pct])
+        .output()
+    {
+        if out.status.success() {
+            if clamped > 0 {
+                let _ = Command::new("wpctl")
+                    .args(["set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+                    .output();
+            }
+            return Ok(read_system_volume());
+        }
+    }
+
+    if let Ok(out) = Command::new("pactl")
+        .args(["set-sink-volume", "@DEFAULT_SINK@", &pct])
+        .output()
+    {
+        if out.status.success() {
+            if clamped > 0 {
+                let _ = Command::new("pactl")
+                    .args(["set-sink-mute", "@DEFAULT_SINK@", "0"])
+                    .output();
+            }
+            return Ok(read_system_volume());
+        }
+    }
+
+    Ok(VolumeState {
+        level: clamped,
+        muted: false,
+    })
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn write_system_volume(level: u8) -> Result<VolumeState, String> {
     Ok(VolumeState {
         level: level.min(100),
@@ -100,7 +190,32 @@ pub fn flip_system_mute() -> Result<VolumeState, String> {
     })
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn flip_system_mute() -> Result<VolumeState, String> {
+    use std::process::Command;
+
+    if let Ok(out) = Command::new("wpctl")
+        .args(["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+        .output()
+    {
+        if out.status.success() {
+            return Ok(read_system_volume());
+        }
+    }
+
+    if let Ok(out) = Command::new("pactl")
+        .args(["set-sink-mute", "@DEFAULT_SINK@", "toggle"])
+        .output()
+    {
+        if out.status.success() {
+            return Ok(read_system_volume());
+        }
+    }
+
+    Ok(read_system_volume())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn flip_system_mute() -> Result<VolumeState, String> {
     Ok(VolumeState::default())
 }
@@ -122,5 +237,20 @@ pub fn start_volume_watcher(app: AppHandle) {
     });
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+pub fn start_volume_watcher(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last = read_system_volume();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(220));
+            let cur = read_system_volume();
+            if cur != last {
+                last = cur;
+                let _ = app.emit("volume-changed", cur);
+            }
+        }
+    });
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn start_volume_watcher(_app: AppHandle) {}
