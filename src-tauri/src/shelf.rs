@@ -92,11 +92,11 @@ pub fn start_native_drag(window: &WebviewWindow, path: String) -> Result<(), Str
         drag::Image::Raw(DRAG_ICON_PNG.to_vec())
     };
 
-    let item = drag::DragItem::Files(vec![canonical]);
     let win_for_drag = window.clone();
 
     window
         .run_on_main_thread(move || {
+            let item = drag::DragItem::Files(vec![canonical]);
             let _ = drag::start_drag(
                 &win_for_drag,
                 item,
