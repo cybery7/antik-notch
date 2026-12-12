@@ -99,6 +99,7 @@ export interface ShelfFileInfo {
   sizeBytes: number;
   isDir: boolean;
   thumbnail?: string | null;
+  icon?: string | null;
 }
 
 export type TodoColor = "default" | "cyan" | "emerald" | "amber" | "violet" | "rose";

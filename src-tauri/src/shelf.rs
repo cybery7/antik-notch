@@ -14,6 +14,7 @@ pub struct ShelfFileInfo {
     pub size_bytes: u64,
     pub is_dir: bool,
     pub thumbnail: Option<String>,
+    pub icon: Option<String>,
 }
 
 fn read_image_thumbnail(path: &Path, ext: &str, size_bytes: u64) -> Option<String> {
@@ -30,6 +31,233 @@ fn read_image_thumbnail(path: &Path, ext: &str, size_bytes: u64) -> Option<Strin
     };
     let bytes = fs::read(path).ok()?;
     Some(format!("data:{};base64,{}", mime, STANDARD.encode(&bytes)))
+}
+
+/// Extracts the real Windows Desktop / Explorer icon (`.exe`, `.lnk`, `.pdf`, `.docx`, folders, etc.)
+/// via `SHGetFileInfoW` and encodes it as a transparent RGBA PNG data URL.
+#[cfg(target_os = "windows")]
+fn read_native_file_icon(path: &Path) -> Option<String> {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
+    };
+    use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{
+        SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+
+        let mut shfi = SHFILEINFOW::default();
+        let res = SHGetFileInfoW(
+            PCWSTR(wide.as_ptr()),
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            Some(&mut shfi),
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        );
+        if res == 0 || shfi.hIcon.is_invalid() {
+            return None;
+        }
+        let hicon = shfi.hIcon;
+
+        let mut icon_info = ICONINFO::default();
+        if GetIconInfo(hicon, &mut icon_info).is_err() {
+            let _ = DestroyIcon(hicon);
+            return None;
+        }
+
+        let hbm_color = icon_info.hbmColor;
+        let hbm_mask = icon_info.hbmMask;
+
+        let encoded = if !hbm_color.is_invalid() {
+            let mut bmp = BITMAP::default();
+            let got = GetObjectW(
+                HGDIOBJ(hbm_color.0),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut bmp as *mut BITMAP as *mut c_void),
+            );
+
+            let w = bmp.bmWidth.max(0) as u32;
+            let h = bmp.bmHeight.abs().max(0) as u32;
+
+            if got > 0 && w > 0 && h > 0 && w <= 256 && h <= 256 {
+                let hdc = CreateCompatibleDC(None);
+                let mut bmi = BITMAPINFO {
+                    bmiHeader: BITMAPINFOHEADER {
+                        biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                        biWidth: w as i32,
+                        biHeight: -(h as i32), // top-down scanlines
+                        biPlanes: 1,
+                        biBitCount: 32,
+                        biCompression: BI_RGB.0,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+
+                let mut pixels = vec![0u8; (w * h * 4) as usize];
+                let lines = GetDIBits(
+                    hdc,
+                    hbm_color,
+                    0,
+                    h,
+                    Some(pixels.as_mut_ptr() as *mut c_void),
+                    &mut bmi,
+                    DIB_RGB_COLORS,
+                );
+
+                if lines > 0 {
+                    // Some legacy icons store 0 in the alpha channel and rely on the monochrome mask bitmap
+                    let has_alpha = pixels.chunks_exact(4).any(|px| px[3] != 0);
+                    if !has_alpha {
+                        if !hbm_mask.is_invalid() {
+                            let mut mask_pixels = vec![0u8; (w * h * 4) as usize];
+                            let mut mask_bmi = bmi;
+                            let mask_lines = GetDIBits(
+                                hdc,
+                                hbm_mask,
+                                0,
+                                h,
+                                Some(mask_pixels.as_mut_ptr() as *mut c_void),
+                                &mut mask_bmi,
+                                DIB_RGB_COLORS,
+                            );
+                            if mask_lines > 0 {
+                                for (px, m) in
+                                    pixels.chunks_exact_mut(4).zip(mask_pixels.chunks_exact(4))
+                                {
+                                    px[3] = if m[0] == 0 { 255 } else { 0 };
+                                }
+                            } else {
+                                for px in pixels.chunks_exact_mut(4) {
+                                    px[3] = 255;
+                                }
+                            }
+                        } else {
+                            for px in pixels.chunks_exact_mut(4) {
+                                px[3] = 255;
+                            }
+                        }
+                    }
+
+                    // Convert Windows BGRA -> PNG RGBA
+                    for px in pixels.chunks_exact_mut(4) {
+                        px.swap(0, 2);
+                    }
+
+                    let mut png_bytes = Vec::new();
+                    let ok = {
+                        let mut encoder = png::Encoder::new(&mut png_bytes, w, h);
+                        encoder.set_color(png::ColorType::Rgba);
+                        encoder.set_depth(png::BitDepth::Eight);
+                        encoder
+                            .write_header()
+                            .and_then(|mut writer| writer.write_image_data(&pixels))
+                            .is_ok()
+                    };
+
+                    let _ = DeleteDC(hdc);
+                    if ok {
+                        Some(format!("data:image/png;base64,{}", STANDARD.encode(&png_bytes)))
+                    } else {
+                        None
+                    }
+                } else {
+                    let _ = DeleteDC(hdc);
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        if !hbm_color.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(hbm_color.0));
+        }
+        if !hbm_mask.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(hbm_mask.0));
+        }
+        let _ = DestroyIcon(hicon);
+
+        encoded
+    }
+}
+
+/// Extracts freedesktop theme icon on Linux via `gio info -a standard::icon`
+#[cfg(target_os = "linux")]
+fn read_native_file_icon(path: &Path) -> Option<String> {
+    let out = Command::new("gio")
+        .args(["info", "-a", "standard::icon"])
+        .arg(path)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let icon_line = text
+        .lines()
+        .find(|l| l.contains("standard::icon:"))?
+        .split_once("standard::icon:")?
+        .1;
+
+    let candidates: Vec<&str> = icon_line
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && !s.ends_with("-symbolic"))
+        .collect();
+
+    let search_dirs = [
+        "/usr/share/icons/Yaru/48x48/mimetypes",
+        "/usr/share/icons/Yaru/48x48/places",
+        "/usr/share/icons/Papirus/48x48/mimetypes",
+        "/usr/share/icons/Papirus/48x48/places",
+        "/usr/share/icons/breeze/mimetypes/48",
+        "/usr/share/icons/breeze/places/48",
+        "/usr/share/icons/Adwaita/48x48/mimetypes",
+        "/usr/share/icons/Adwaita/48x48/places",
+        "/usr/share/icons/Adwaita/scalable/mimetypes",
+        "/usr/share/icons/Adwaita/scalable/places",
+        "/usr/share/icons/hicolor/48x48/mimetypes",
+        "/usr/share/icons/hicolor/48x48/apps",
+    ];
+
+    for name in candidates {
+        for dir in search_dirs {
+            let png_path = Path::new(dir).join(format!("{}.png", name));
+            if let Ok(bytes) = fs::read(&png_path) {
+                return Some(format!("data:image/png;base64,{}", STANDARD.encode(&bytes)));
+            }
+            let svg_path = Path::new(dir).join(format!("{}.svg", name));
+            if let Ok(bytes) = fs::read(&svg_path) {
+                return Some(format!(
+                    "data:image/svg+xml;base64,{}",
+                    STANDARD.encode(&bytes)
+                ));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+fn read_native_file_icon(_path: &Path) -> Option<String> {
+    None
 }
 
 pub fn inspect_files(paths: Vec<String>) -> Vec<ShelfFileInfo> {
@@ -55,6 +283,11 @@ pub fn inspect_files(paths: Vec<String>) -> Vec<ShelfFileInfo> {
             } else {
                 read_image_thumbnail(path, &extension, size_bytes)
             };
+            let icon = if thumbnail.is_some() {
+                None
+            } else {
+                read_native_file_icon(path)
+            };
             Some(ShelfFileInfo {
                 path: p,
                 name,
@@ -62,6 +295,7 @@ pub fn inspect_files(paths: Vec<String>) -> Vec<ShelfFileInfo> {
                 size_bytes,
                 is_dir,
                 thumbnail,
+                icon,
             })
         })
         .collect()

@@ -181,6 +181,19 @@ export async function setAutostart(enabled: boolean): Promise<boolean> {
   return res ?? enabled;
 }
 
+export async function openExternalUrl(url: string): Promise<void> {
+  if (isTauri()) {
+    try {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(url);
+      return;
+    } catch (err) {
+      console.warn("[Antik] openUrl fallback:", err);
+    }
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 export async function sendOsNotification(title: string, body: string): Promise<void> {
   if (isTauri()) {
     try {

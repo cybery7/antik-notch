@@ -165,6 +165,20 @@ export function App() {
     }
   }, [shelfFiles]);
 
+  // Upgrade previously saved shelf items that don't have native OS desktop icons yet
+  const iconsHydratedRef = useRef(false);
+  useEffect(() => {
+    if (!inTauri || iconsHydratedRef.current) return;
+    iconsHydratedRef.current = true;
+    const missing = shelfFiles.filter((f) => !f.thumbnail && !f.icon).map((f) => f.path);
+    if (missing.length === 0) return;
+    inspectShelfFiles(missing).then((updated) => {
+      if (updated.length === 0) return;
+      const byPath = new Map(updated.map((u) => [u.path, u]));
+      setShelfFiles((prev) => prev.map((item) => byPath.get(item.path) ?? item));
+    });
+  }, [inTauri, shelfFiles]);
+
   // To-Do state
   const [todos, setTodos] = useState<TodoItem[]>(loadTodos);
 

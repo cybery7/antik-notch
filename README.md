@@ -47,14 +47,14 @@
 Tayyor o‘rnatuvchi fayllarni [GitHub Releases](../../releases) bo‘limidan yuklab oling:
 
 ### Windows
-- **`Antik_2.2.0_x64-setup.exe`** — standart Windows o‘rnatuvchi
+- **`Antik_2.3.0_x64-setup.exe`** — standart Windows o‘rnatuvchi
 - **`Antik-portable.exe`** — o‘rnatmasdan ishga tushirish uchun portativ fayl
-- **`Antik_2.2.0_x64_en-US.msi`** — korporativ MSI o‘rnatuvchi
+- **`Antik_2.3.0_x64_en-US.msi`** — korporativ MSI o‘rnatuvchi
 
 ### Linux
-- **`Antik_2.2.0_amd64.AppImage`** — barcha Linux distrolari uchun portativ fayl (`chmod +x Antik_*.AppImage && ./Antik_*.AppImage`)
-- **`Antik_2.2.0_amd64.deb`** — Ubuntu / Debian / Linux Mint / Pop!_OS uchun (`sudo apt install ./Antik_*.deb`)
-- **`Antik-2.2.0-1.x86_64.rpm`** — Fedora / openSUSE / RHEL uchun (`sudo dnf install ./Antik-*.rpm`)
+- **`Antik_2.3.0_amd64.AppImage`** — barcha Linux distrolari uchun portativ fayl (`chmod +x Antik_*.AppImage && ./Antik_*.AppImage`)
+- **`Antik_2.3.0_amd64.deb`** — Ubuntu / Debian / Linux Mint / Pop!_OS uchun (`sudo apt install ./Antik_*.deb`)
+- **`Antik-2.3.0-1.x86_64.rpm`** — Fedora / openSUSE / RHEL uchun (`sudo dnf install ./Antik-*.rpm`)
 
 > **Linux eslatmasi:** Musiqa boshqaruvi (`MPRIS`) uchun `playerctl` (yoki tizim `gdbus`), ovoz boshqaruvi uchun PipeWire (`wpctl`) yoki PulseAudio (`pactl`), fayl tanlash uchun `zenity` / `kdialog` ishlatiladi. X11 sessiyasida kursor kuzatuvi va click-through to‘liq ishlaydi; Wayland’da esa xavfsizlik sababli Orolcha to‘g‘ridan-to‘g‘ri bosish / `Ctrl+Alt+T` bilan boshqariladi.
 

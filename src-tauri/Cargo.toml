@@ -1,6 +1,6 @@
 [package]
 name = "antik-notch"
-version = "2.2.0"
+version = "2.3.0"
 description = "Antik — Google Antigravity uchun Windows va Linux Dynamic Island / Notch ilovasi"
 authors = ["Aliakbar"]
 license = "MIT"
@@ -27,6 +27,7 @@ dirs = "6"
 chrono = "0.4"
 base64 = "0.22"
 drag = "2.1"
+png = "0.17"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
@@ -35,8 +36,10 @@ windows = { version = "0.58", features = [
   "Storage_Streams",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
+  "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_DataExchange",
   "Win32_System_Memory",
