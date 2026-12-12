@@ -133,7 +133,7 @@ pub fn start_cursor_hit_loop(window: WebviewWindow, hit_state: Arc<Mutex<IslandH
         let mut tick_count: u32 = 0;
 
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(24));
+            std::thread::sleep(std::time::Duration::from_millis(16));
             tick_count = tick_count.wrapping_add(1);
 
             let mut pt = POINT::default();

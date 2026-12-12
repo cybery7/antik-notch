@@ -1,7 +1,7 @@
 import {
   CheckSquare,
   FolderArchive,
-  LayoutGrid,
+  Home,
   MoonStar,
   Music,
   Orbit,
@@ -21,9 +21,9 @@ interface BottomDockProps {
 const DOCK_ITEMS: {
   id: IslandTab;
   label: string;
-  icon: typeof LayoutGrid;
+  icon: typeof Home;
 }[] = [
-  { id: "home", label: "Bosh", icon: LayoutGrid },
+  { id: "home", label: "Bosh", icon: Home },
   { id: "antigravity", label: "Agent", icon: Orbit },
   { id: "prayer", label: "Namoz", icon: MoonStar },
   { id: "music", label: "Musiqa", icon: Music },
@@ -41,34 +41,26 @@ export function BottomDock({
   onSelectTab,
 }: BottomDockProps) {
   return (
-    <div className="flex items-center justify-between border-t border-white/[0.06] bg-black/35 px-3 py-1.5">
-      <div className="flex w-full items-center justify-between gap-1">
+    <div className="flex items-center justify-center px-3 pb-2 pt-1">
+      {/* TwoCode-inspired centered frosted dark capsule dock */}
+      <div className="flex items-center gap-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] px-1.5 py-1">
         {DOCK_ITEMS.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
 
-          let accentBar = "bg-cyan-300";
-          let activeText = "text-cyan-200 bg-cyan-500/12 border-cyan-400/25";
-
-          if (id === "antigravity") {
-            if (agentStatus === "done_viewed") {
-              accentBar = "bg-emerald-400";
-              activeText = "text-emerald-200 bg-emerald-500/15 border-emerald-400/30";
-            } else if (agentStatus === "done_unread") {
-              accentBar = "bg-teal-300";
-              activeText = "text-teal-200 bg-teal-500/15 border-teal-400/30";
-            } else {
-              accentBar = "bg-violet-400";
-              activeText = "text-violet-200 bg-violet-500/15 border-violet-400/30";
-            }
-          } else if (id === "prayer") {
-            accentBar = "bg-teal-400";
-            activeText = "text-teal-200 bg-teal-500/15 border-teal-400/30";
-          } else if (id === "music") {
-            accentBar = "bg-rose-400";
-            activeText = "text-rose-200 bg-rose-500/15 border-rose-400/30";
-          } else if (id === "focus") {
-            accentBar = "bg-amber-400";
-            activeText = "text-amber-200 bg-amber-500/15 border-amber-400/30";
+          let activeStyle = "bg-white/[0.15] text-white";
+          if (id === "antigravity" && isActive) {
+            activeStyle =
+              agentStatus === "done_viewed"
+                ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/35"
+                : agentStatus === "done_unread"
+                  ? "bg-sky-500/25 text-sky-100 border border-sky-400/35"
+                  : "bg-orange-500/25 text-orange-100 border border-orange-400/35";
+          } else if (id === "prayer" && isActive) {
+            activeStyle = "bg-emerald-500/22 text-emerald-200 border border-emerald-400/30";
+          } else if (id === "music" && isActive) {
+            activeStyle = "bg-rose-500/22 text-rose-100 border border-rose-400/30";
+          } else if (id === "focus" && isActive) {
+            activeStyle = "bg-purple-500/25 text-purple-100 border border-purple-400/35";
           }
 
           return (
@@ -77,28 +69,23 @@ export function BottomDock({
               type="button"
               onClick={() => onSelectTab(id)}
               title={label}
-              className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10.5px] font-medium transition-all duration-200 cursor-pointer ${
+              className={`relative flex items-center justify-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[10.5px] font-semibold transition-colors duration-200 cursor-pointer ${
                 isActive
-                  ? activeText
-                  : "border-transparent text-white/45 hover:bg-white/[0.06] hover:text-white/85"
+                  ? activeStyle
+                  : "text-white/45 hover:bg-white/[0.07] hover:text-white/85"
               }`}
             >
-              {isActive && (
-                <span
-                  className={`absolute -top-[7px] left-1/2 h-[2px] w-5 -translate-x-1/2 rounded-full ${accentBar}`}
-                />
-              )}
               <Icon className="h-3.5 w-3.5 shrink-0" />
               {isActive && <span className="leading-none">{label}</span>}
 
               {id === "antigravity" && !isActive && agentStatus === "done_unread" && (
-                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_6px_rgba(45,212,191,0.95)]" />
+                <span className="absolute right-1 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-400" />
               )}
               {id === "antigravity" && !isActive && agentStatus === "working" && (
-                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                <span className="absolute right-1 top-0.5 h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
               )}
               {id === "shelf" && !isActive && shelfCount > 0 && (
-                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-300" />
+                <span className="absolute right-1 top-0.5 h-1.5 w-1.5 rounded-full bg-amber-300" />
               )}
             </button>
           );

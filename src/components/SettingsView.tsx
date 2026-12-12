@@ -168,24 +168,30 @@ export function SettingsView({
             </span>
           </button>
 
-          {/* Prayer reminder lead time */}
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-medium text-white/65 shrink-0">Namoz:</span>
-            <div className="flex flex-1 items-center gap-1">
-              {[5, 10, 15].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => onChangeRemindMins(m)}
-                  className={`flex-1 rounded-md py-0.5 text-[10px] font-medium transition cursor-pointer ${
-                    remindMinutesBefore === m
-                      ? "bg-teal-500/25 text-teal-200 border border-teal-400/40"
-                      : "bg-white/[0.06] text-white/55 hover:text-white"
-                  }`}
-                >
-                  {m}d
-                </button>
-              ))}
+          {/* Prayer reminder lead time + subtle "by Aliakbar" credit */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-medium text-white/65 shrink-0">Namoz:</span>
+              <div className="flex flex-1 items-center gap-1">
+                {[5, 10, 15].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => onChangeRemindMins(m)}
+                    className={`flex-1 rounded-md py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                      remindMinutesBefore === m
+                        ? "bg-teal-500/25 text-teal-200 border border-teal-400/40"
+                        : "bg-white/[0.06] text-white/55 hover:text-white"
+                    }`}
+                  >
+                    {m}d
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-0.5 text-[9px] text-white/35">
+              <span className="font-mono">Antik v2.1</span>
+              <span className="tracking-wide text-white/45 font-medium">by Aliakbar</span>
             </div>
           </div>
         </div>

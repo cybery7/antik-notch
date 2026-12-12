@@ -16,52 +16,54 @@
   }
 }
 
-/* Silky Apple/Nusa fluid morphing — zero overshoot edge clipping, zero corner flicker */
+/* Butter-smooth Apple / TwoCode Expo-Out morphing curves (60-144Hz friendly) */
 .antik-morph-open {
   transition:
-    width 360ms cubic-bezier(0.16, 1, 0.3, 1),
-    height 360ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-radius 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 240ms ease;
+    width 420ms cubic-bezier(0.19, 1, 0.22, 1),
+    height 420ms cubic-bezier(0.19, 1, 0.22, 1),
+    border-radius 380ms cubic-bezier(0.19, 1, 0.22, 1),
+    border-color 280ms ease,
+    background 360ms ease;
 }
 
 .antik-morph-close {
   transition:
-    width 280ms cubic-bezier(0.32, 0.72, 0, 1) 35ms,
-    height 280ms cubic-bezier(0.32, 0.72, 0, 1) 35ms,
-    border-radius 260ms cubic-bezier(0.32, 0.72, 0, 1) 35ms,
-    border-color 220ms ease;
+    width 300ms cubic-bezier(0.25, 1, 0.5, 1) 25ms,
+    height 300ms cubic-bezier(0.25, 1, 0.5, 1) 25ms,
+    border-radius 280ms cubic-bezier(0.25, 1, 0.5, 1) 25ms,
+    border-color 240ms ease,
+    background 360ms ease;
 }
 
 .antik-content-enter {
   transition:
-    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1) 85ms,
-    transform 300ms cubic-bezier(0.16, 1, 0.3, 1) 60ms;
+    opacity 240ms cubic-bezier(0.19, 1, 0.22, 1) 70ms,
+    transform 340ms cubic-bezier(0.19, 1, 0.22, 1) 45ms;
 }
 
 .antik-content-exit {
   transition:
-    opacity 90ms ease-out,
-    transform 110ms ease-out;
+    opacity 85ms ease-out,
+    transform 105ms ease-out;
 }
 
 .antik-pill-enter {
   transition:
-    opacity 180ms ease 110ms,
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1) 110ms;
+    opacity 200ms cubic-bezier(0.19, 1, 0.22, 1) 95ms,
+    transform 260ms cubic-bezier(0.19, 1, 0.22, 1) 95ms;
 }
 
 .antik-pill-exit {
   transition:
-    opacity 100ms ease-out,
-    transform 120ms ease-out;
+    opacity 85ms ease-out,
+    transform 100ms ease-out;
 }
 
 /* Tactile directional slide when scrolling or switching tabs */
 @keyframes tab-slide-next {
   from {
-    opacity: 0.25;
-    transform: translate3d(14px, 0, 0);
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
   }
   to {
     opacity: 1;
@@ -71,8 +73,8 @@
 
 @keyframes tab-slide-prev {
   from {
-    opacity: 0.25;
-    transform: translate3d(-14px, 0, 0);
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
   }
   to {
     opacity: 1;
@@ -81,94 +83,83 @@
 }
 
 .tab-enter-next {
-  animation: tab-slide-next 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tab-slide-next 260ms cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: transform, opacity;
 }
 
 .tab-enter-prev {
-  animation: tab-slide-prev 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tab-slide-prev 260ms cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: transform, opacity;
 }
 
-/* Pure crisp obsidian surface with subtle micro-dot texture (opaque & razor clean — no dark edge halos or corner clips) */
+/* Pure jet-black TwoCode-inspired obsidian shell (crisp, zero dark edge halos) */
 .antik-surface {
-  background-color: #06080d;
-  background-image:
-    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-    linear-gradient(180deg, #0b101b 0%, #05070c 100%);
-  background-size: 16px 16px, 100% 100%;
+  background-color: #030407;
+  background-image: linear-gradient(180deg, #07090f 0%, #030407 100%);
   isolation: isolate;
   backface-visibility: hidden;
   transform: translate3d(0, 0, 0);
 }
 
-/* Antik Original Palette: Samarkand Teal, Orbital Violet-Cyan, Obsidian Gold */
+/* Rich TwoCode-style bottom-up glowing cards blended with Antik's cyan/teal/amber identity */
 .antik-card-idle {
   background:
-    radial-gradient(circle at 88% 14%, rgba(34, 211, 238, 0.2), transparent 52%),
-    radial-gradient(ellipse 90% 80% at 15% 110%, rgba(59, 130, 246, 0.26), transparent 65%),
-    linear-gradient(155deg, rgba(16, 22, 34, 0.94) 0%, rgba(8, 11, 18, 0.98) 100%);
+    radial-gradient(ellipse 105% 86% at 50% 118%, rgba(56, 189, 248, 0.44), rgba(30, 64, 175, 0.16) 56%, transparent 82%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #090b10 100%);
 }
 
 .antik-card-working {
   background:
-    radial-gradient(circle at 86% 18%, rgba(6, 182, 212, 0.42), transparent 54%),
-    radial-gradient(ellipse 95% 85% at 16% 115%, rgba(139, 92, 246, 0.52), rgba(76, 29, 149, 0.16) 58%, transparent 82%),
-    linear-gradient(155deg, rgba(18, 16, 36, 0.95) 0%, rgba(8, 11, 20, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(249, 115, 22, 0.68), rgba(194, 65, 12, 0.28) 54%, transparent 84%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #0c0a09 100%);
 }
 
 .antik-card-done-teal {
   background:
-    radial-gradient(circle at 86% 16%, rgba(45, 212, 191, 0.46), transparent 54%),
-    radial-gradient(ellipse 95% 85% at 18% 115%, rgba(14, 165, 233, 0.5), rgba(15, 118, 110, 0.18) 58%, transparent 82%),
-    linear-gradient(155deg, rgba(10, 26, 34, 0.95) 0%, rgba(7, 14, 20, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(37, 130, 255, 0.76), rgba(20, 184, 166, 0.3) 56%, transparent 84%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #080d16 100%);
 }
 
 .antik-card-done-emerald {
   background:
-    radial-gradient(circle at 86% 18%, rgba(52, 211, 153, 0.44), transparent 54%),
-    radial-gradient(ellipse 95% 85% at 18% 115%, rgba(16, 185, 129, 0.46), transparent 76%),
-    linear-gradient(155deg, rgba(10, 26, 22, 0.95) 0%, rgba(7, 15, 13, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(34, 197, 94, 0.72), rgba(21, 128, 61, 0.26) 56%, transparent 84%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #08110c 100%);
 }
 
 .antik-card-error {
   background:
-    radial-gradient(circle at 86% 18%, rgba(251, 113, 133, 0.42), transparent 54%),
-    radial-gradient(ellipse 95% 85% at 18% 115%, rgba(225, 29, 72, 0.42), transparent 78%),
-    linear-gradient(155deg, rgba(28, 12, 18, 0.95) 0%, rgba(14, 8, 12, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(244, 63, 94, 0.7), rgba(159, 18, 57, 0.28) 56%, transparent 84%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #11080a 100%);
 }
 
 .antik-card-prayer {
   background:
-    radial-gradient(circle at 92% 50%, rgba(20, 184, 166, 0.34), transparent 55%),
-    radial-gradient(circle at 8% 50%, rgba(251, 191, 36, 0.16), transparent 50%),
-    linear-gradient(135deg, rgba(11, 24, 24, 0.94) 0%, rgba(8, 14, 18, 0.98) 100%);
+    radial-gradient(ellipse 90% 120% at 88% 100%, rgba(16, 185, 129, 0.42), rgba(6, 78, 59, 0.14) 58%, transparent 85%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #080e0e 100%);
 }
 
 .antik-card-music {
   background:
-    radial-gradient(circle at 85% 20%, rgba(244, 63, 94, 0.32), transparent 55%),
-    radial-gradient(ellipse 90% 80% at 15% 115%, rgba(99, 102, 241, 0.28), transparent 70%),
-    linear-gradient(155deg, rgba(20, 14, 28, 0.94) 0%, rgba(9, 10, 16, 0.98) 100%);
+    radial-gradient(ellipse 105% 88% at 50% 118%, rgba(225, 29, 72, 0.44), rgba(136, 19, 55, 0.14) 56%, transparent 82%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #0c090d 100%);
 }
 
 .antik-card-music-active {
   background:
-    radial-gradient(circle at 85% 20%, rgba(244, 63, 94, 0.54), transparent 55%),
-    radial-gradient(ellipse 95% 85% at 15% 115%, rgba(129, 140, 248, 0.38), transparent 72%),
-    linear-gradient(155deg, rgba(26, 14, 30, 0.96) 0%, rgba(11, 10, 18, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(244, 63, 94, 0.68), rgba(136, 19, 55, 0.28) 56%, transparent 84%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, #10090d 100%);
 }
 
 .antik-card-focus {
   background:
-    radial-gradient(circle at 85% 18%, rgba(245, 158, 11, 0.28), transparent 55%),
-    radial-gradient(ellipse 90% 80% at 15% 115%, rgba(56, 189, 248, 0.22), transparent 70%),
-    linear-gradient(155deg, rgba(20, 18, 14, 0.94) 0%, rgba(9, 11, 16, 0.98) 100%);
+    radial-gradient(ellipse 105% 88% at 50% 118%, rgba(147, 51, 234, 0.56), rgba(88, 28, 135, 0.2) 56%, transparent 82%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, #0c0912 100%);
 }
 
 .antik-card-focus-active {
   background:
-    radial-gradient(circle at 85% 18%, rgba(251, 191, 36, 0.5), transparent 58%),
-    radial-gradient(ellipse 95% 85% at 15% 115%, rgba(14, 165, 233, 0.34), transparent 74%),
-    linear-gradient(155deg, rgba(26, 21, 13, 0.96) 0%, rgba(10, 13, 19, 0.98) 100%);
+    radial-gradient(ellipse 110% 92% at 50% 116%, rgba(168, 85, 247, 0.78), rgba(107, 33, 168, 0.34) 56%, transparent 85%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, #0f0a17 100%);
 }
 
 /* Orbital rotation animation for Antik Antigravity emblem */

@@ -46,7 +46,7 @@ export function TopStatusBar({
           : "idle";
 
   return (
-    <div className="flex h-8 items-center justify-between px-4 pt-1 text-[11px] text-white/70 border-b border-white/[0.05]">
+    <div className="flex h-8 items-center justify-between px-4 pt-1 text-[11px] text-white/70">
       {/* Left: Glancing Antik eyes + brand chip */}
       <div className="flex items-center gap-2 min-w-[160px]">
         <button

@@ -1,7 +1,7 @@
 {
   "name": "antik-notch",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Antik — Google Antigravity uchun Windows Dynamic Island / Notch ilovasi (O'zbek tilida)",
   "type": "module",
   "scripts": {

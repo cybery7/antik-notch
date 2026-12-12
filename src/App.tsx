@@ -238,7 +238,7 @@ export function App() {
       if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
       openTimerRef.current = window.setTimeout(() => {
         setExpanded(true);
-      }, 95);
+      }, 55);
     }
   }, [expanded, hoverToOpen]);
 
@@ -554,15 +554,24 @@ export function App() {
 
   const islandBorderAccent = expanded
     ? agent.status === "working"
-      ? "border-cyan-400/35"
+      ? "border-orange-400/35"
       : agent.status === "done_unread"
-        ? "border-teal-300/40"
-        : "border-white/[0.13]"
+        ? "border-sky-400/40"
+        : "border-white/[0.11]"
     : "border-white/[0.12]";
+
+  // When music plays in collapsed mode, smoothly tint the Notch background in the song's album color!
+  const collapsedMusicShellStyle: React.CSSProperties =
+    !expanded && media.isPlaying && !volumeHudVisible
+      ? {
+          backgroundImage: `radial-gradient(ellipse 96% 130% at 50% 112%, rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.56), rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.18) 56%, #040509 100%)`,
+          borderColor: albumAccent.borderColor,
+        }
+      : {};
 
   const islandContent = (
     <div className="relative flex w-full items-start justify-center pt-0">
-      {/* SINGLE PERSISTENT MORPHING SHELL — ZERO outer dark shadow, ZERO backdrop-blur, ZERO OS window resize */}
+      {/* SINGLE PERSISTENT MORPHING SHELL — jet-black TwoCode obsidian + live album-color glow when collapsed & playing */}
       <div
         onMouseEnter={handleShellMouseEnter}
         onMouseLeave={handleShellMouseLeave}
@@ -570,8 +579,9 @@ export function App() {
         style={{
           width: `${expanded ? expandedWidth : collapsedWidth}px`,
           height: `${expanded ? expandedHeight : collapsedHeight}px`,
-          borderBottomLeftRadius: expanded ? "26px" : "20px",
-          borderBottomRightRadius: expanded ? "26px" : "20px",
+          borderBottomLeftRadius: expanded ? "28px" : "20px",
+          borderBottomRightRadius: expanded ? "28px" : "20px",
+          ...collapsedMusicShellStyle,
         }}
         className={`relative overflow-hidden antik-surface border-x border-b will-change-[width,height] ${
           expanded ? "antik-morph-open" : "antik-morph-close"

@@ -58,22 +58,22 @@ export function HomeView({
   const isIdle = agent.status === "idle";
 
   const heroClass = isWorking
-    ? "antik-card-working border-cyan-400/35"
+    ? "antik-card-working border-orange-400/35"
     : isDoneTeal
-      ? "antik-card-done-teal border-teal-300/40"
+      ? "antik-card-done-teal border-sky-400/40"
       : isDoneEmerald
         ? "antik-card-done-emerald border-emerald-400/35"
         : agent.status === "error"
           ? "antik-card-error border-rose-400/35"
-          : "antik-card-idle border-cyan-300/15";
+          : "antik-card-idle border-white/[0.09]";
 
   return (
     <div className="grid grid-cols-12 gap-2.5 px-3.5 py-2 h-[150px]">
-      {/* LEFT HERO (5 cols): Original Antigravity Orbital Card */}
+      {/* LEFT HERO (5 cols): TwoCode-inspired Glowing Antigravity Orbital Card */}
       <button
         type="button"
         onClick={onOpenAntigravity}
-        className={`col-span-5 group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-3 text-left transition-all duration-500 hover:brightness-110 cursor-pointer ${heroClass}`}
+        className={`col-span-5 group relative flex flex-col justify-between overflow-hidden rounded-[20px] border p-3 text-left transition-colors duration-300 hover:brightness-110 cursor-pointer ${heroClass}`}
       >
         {/* Header + Animated Orbital Emblem */}
         <div className="flex items-start justify-between gap-2">
@@ -286,14 +286,14 @@ export function HomeView({
             role="button"
             tabIndex={0}
             onKeyDown={(e) => e.key === "Enter" && onSelectTab("focus")}
-            className={`flex flex-col justify-between rounded-2xl border p-2.5 transition-all duration-400 hover:brightness-110 cursor-pointer ${
+            className={`flex flex-col justify-between rounded-[18px] border p-2.5 transition-colors duration-300 hover:brightness-110 cursor-pointer ${
               focusRunning
-                ? "antik-card-focus-active border-amber-400/40"
-                : "antik-card-focus border-white/[0.08]"
+                ? "antik-card-focus-active border-purple-400/40"
+                : "antik-card-focus border-white/[0.09]"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-medium text-amber-100/80">Fokus</span>
+              <span className="text-[10.5px] font-medium text-purple-100/80">Fokus</span>
               <span className="flex items-center gap-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 px-1.5 py-0.5 text-[9px] font-semibold text-sky-200">
                 <Droplets className="h-2.5 w-2.5 text-sky-300" />
                 {waterGlasses}/8
@@ -317,7 +317,7 @@ export function HomeView({
                   onToggleFocus();
                 }}
                 title={focusRunning ? "To‘xtatish" : "Fokusni boshlash"}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-300 text-black shadow transition hover:scale-105 cursor-pointer"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-black shadow transition-transform hover:scale-105 cursor-pointer"
               >
                 {focusRunning ? (
                   <Square className="h-3 w-3 fill-current" />

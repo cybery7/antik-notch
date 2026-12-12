@@ -51,16 +51,16 @@ export function FocusView({
   return (
     <div className="px-3.5 py-2 h-[150px]">
       <div
-        className={`grid h-full grid-cols-[1.28fr_0.92fr] gap-3 rounded-2xl border p-3 transition-all duration-500 ${
+        className={`grid h-full grid-cols-[1.28fr_0.92fr] gap-3 rounded-[20px] border p-3 transition-colors duration-300 ${
           isRunning
-            ? "antik-card-focus-active border-amber-400/35"
-            : "antik-card-focus border-white/[0.08]"
+            ? "antik-card-focus-active border-purple-400/40"
+            : "antik-card-focus border-white/[0.09]"
         }`}
       >
         {/* Left: Pomodoro Focus Timer (15 / 25 / 50 + Custom minutes) */}
         <div className="flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-medium text-amber-200/85 shrink-0">Fokus</span>
+            <span className="text-[11px] font-medium text-purple-200/85 shrink-0">Fokus</span>
 
             <div className="flex items-center gap-1">
               {PRESETS.map((m) => (
@@ -71,9 +71,9 @@ export function FocusView({
                     setEditingCustom(false);
                     onSelectPreset(m);
                   }}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition cursor-pointer ${
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
                     durationMins === m && !editingCustom
-                      ? "bg-amber-400/30 text-white border border-amber-300/45"
+                      ? "bg-purple-400/30 text-white border border-purple-300/45"
                       : "bg-white/[0.06] text-white/55 hover:text-white"
                   }`}
                 >
@@ -149,7 +149,7 @@ export function FocusView({
                 type="button"
                 onClick={onToggleTimer}
                 title={isRunning ? "To‘xtatish" : "Boshlash"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-300 text-black shadow-lg hover:scale-105 transition cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black shadow-lg hover:scale-105 transition-transform cursor-pointer"
               >
                 {isRunning ? (
                   <Square className="h-4 w-4 fill-current" />
