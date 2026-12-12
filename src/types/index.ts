@@ -139,3 +139,11 @@ export interface VolumeState {
   level: number;
   muted: boolean;
 }
+
+export interface OsNotificationPayload {
+  id: string;
+  app: string;
+  title: string;
+  body: string;
+  timestamp: number;
+}

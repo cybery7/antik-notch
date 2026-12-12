@@ -43,6 +43,7 @@ export function useFocusTimer() {
 
   const [water, setWater] = useState<WaterStore>(loadWater);
   const [waterToast, setWaterToast] = useState<string | null>(null);
+  const [focusFinishedToast, setFocusFinishedToast] = useState<string | null>(null);
 
   // Persist water state
   useEffect(() => {
@@ -60,6 +61,7 @@ export function useFocusTimer() {
       setRemainingSecs((prev) => {
         if (prev <= 1) {
           setIsRunning(false);
+          setFocusFinishedToast("Fokus yakunlandi! Biroz dam oling.");
           playGentleChime("focus");
           sendOsNotification("Antik — Fokus yakunlandi", "Ajoyib! Endi biroz dam oling va suv iching.");
           return durationMins * 60;
@@ -110,7 +112,15 @@ export function useFocusTimer() {
     setWater((prev) => ({ ...prev, enabled: !prev.enabled }));
   }, []);
 
+  // Auto-dismiss focus finished toast after 12s
+  useEffect(() => {
+    if (!focusFinishedToast) return;
+    const id = window.setTimeout(() => setFocusFinishedToast(null), 12_000);
+    return () => window.clearTimeout(id);
+  }, [focusFinishedToast]);
+
   const dismissWaterToast = useCallback(() => setWaterToast(null), []);
+  const dismissFocusFinishedToast = useCallback(() => setFocusFinishedToast(null), []);
 
   const remainingMinsLabel = Math.max(1, Math.ceil(remainingSecs / 60));
 
@@ -126,9 +136,11 @@ export function useFocusTimer() {
     waterReminderEnabled: water.enabled,
     waterReminderMins: water.reminderMins,
     waterToast,
+    focusFinishedToast,
     addWaterGlass,
     removeWaterGlass,
     toggleWaterReminder,
     dismissWaterToast,
+    dismissFocusFinishedToast,
   };
 }

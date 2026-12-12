@@ -1,5 +1,6 @@
 mod antigravity;
 mod media;
+mod notifications;
 mod shelf;
 mod system;
 mod volume;
@@ -209,6 +210,7 @@ pub fn run() {
             start_hook_server(agent_state.clone());
             start_transcript_watcher(agent_state.clone());
             start_volume_watcher(handle.clone());
+            notifications::start_notification_watcher(handle.clone());
             app.manage(agent_state);
 
             if let Some(window) = app.get_webview_window("main") {

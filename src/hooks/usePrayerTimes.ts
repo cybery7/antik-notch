@@ -151,6 +151,13 @@ export function usePrayerTimes() {
 
   const dismissAlert = useCallback(() => setActiveAlert(null), []);
 
+  // Auto-dismiss prayer banner after 45s if user didn't close it manually
+  useEffect(() => {
+    if (!activeAlert) return;
+    const id = window.setTimeout(() => setActiveAlert(null), 45_000);
+    return () => window.clearTimeout(id);
+  }, [activeAlert]);
+
   const triggerTestPrayerAlert = useCallback(() => {
     const key = nextPrayer.key;
     const name = PRAYER_LABELS[key];

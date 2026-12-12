@@ -21,6 +21,7 @@ import { useFocusTimer } from "./hooks/useFocusTimer";
 import { usePrayerTimes } from "./hooks/usePrayerTimes";
 import { useBattery } from "./hooks/useSystemVitals";
 import { useVolume } from "./hooks/useVolume";
+import { useNotifications } from "./hooks/useNotifications";
 import { NotchCollapsed } from "./components/NotchCollapsed";
 import { TopStatusBar } from "./components/TopStatusBar";
 import { BottomDock } from "./components/BottomDock";
@@ -152,6 +153,7 @@ export function App() {
   const prayer = usePrayerTimes();
   const battery = useBattery();
   const { volume, hudVisible: volumeHudVisible, setLevel, toggleMute, showHudBriefly } = useVolume();
+  const { activeNotification, dismissNotification } = useNotifications();
 
   // File Shelf state (persisted in localStorage)
   const [shelfFiles, setShelfFiles] = useState<ShelfFileInfo[]>(loadShelfFiles);
@@ -280,25 +282,29 @@ export function App() {
 
   const hasBanner = Boolean(prayer.activeAlert || focus.waterToast);
 
-  // Compute exact dynamic target geometry for zero-stutter liquid morphing + Dynamic Lyrics + Split Bubble
+  const hasCollapsedAlert = Boolean(
+    prayer.activeAlert || activeNotification || focus.waterToast || focus.focusFinishedToast
+  );
+
+  // Compute exact dynamic target geometry for zero-stutter liquid morphing + Collapsed Notifications + Dynamic Lyrics + Split Bubble
   const hasLiveCollapsedActivity =
     agent.status !== "idle" ||
-    Boolean(prayer.activeAlert) ||
+    hasCollapsedAlert ||
     focus.isRunning ||
     media.isPlaying;
 
   const isDynamicLyricsActive =
     !expanded &&
     !volumeHudVisible &&
+    !hasCollapsedAlert &&
     dynamicLyricsEnabled &&
     media.isPlaying &&
     Boolean(activeLyricText) &&
-    !prayer.activeAlert &&
     agent.status !== "working";
 
   // Split Live Activity detached bubble beside collapsed Notch (TwoCode / iPhone style)
   const splitBubbleKind: "music" | "agent" | null =
-    !expanded && !volumeHudVisible
+    !expanded && !volumeHudVisible && !hasCollapsedAlert
       ? media.isPlaying && (focus.isRunning || agent.status !== "idle" || isDynamicLyricsActive)
         ? "music"
         : agent.status !== "idle" && focus.isRunning
@@ -308,15 +314,30 @@ export function App() {
 
   const dynamicLyricsWidth = Math.min(468, Math.max(252, Math.round(92 + activeLyricText.length * 7.2)));
 
+  const notifSummaryLen = activeNotification
+    ? activeNotification.app.length + activeNotification.title.length + activeNotification.body.length
+    : 0;
+  const osNotifWidth = Math.min(468, Math.max(308, Math.round(118 + notifSummaryLen * 6.5)));
+
+  const prayerAlertWidth = prayer.activeAlert
+    ? prayer.activeAlert.kind === "now"
+      ? 336
+      : 356
+    : 272;
+
   const collapsedWidth = volumeHudVisible
     ? 258
-    : isDynamicLyricsActive
-      ? dynamicLyricsWidth
-      : prayer.activeAlert
-        ? 272
-        : hasLiveCollapsedActivity
-          ? 260
-          : 228;
+    : prayer.activeAlert
+      ? prayerAlertWidth
+      : activeNotification
+        ? osNotifWidth
+        : focus.waterToast || focus.focusFinishedToast
+          ? 336
+          : isDynamicLyricsActive
+            ? dynamicLyricsWidth
+            : hasLiveCollapsedActivity
+              ? 260
+              : 228;
   const expandedWidth = 652;
   const expandedHeight = hasBanner ? 260 : 222;
   const collapsedHeight = 36;
@@ -407,12 +428,7 @@ export function App() {
     };
   }, [inTauri, expanded, handleCollapseNow]);
 
-  // Auto-expand when prayer alert arrives
-  useEffect(() => {
-    if (prayer.activeAlert) {
-      setExpanded(true);
-    }
-  }, [prayer.activeAlert]);
+  // Prayer & OS notifications notify smoothly in the COLLAPSED Notch without forcing full expansion!
 
   // Native Tauri v2 drag-drop into File Shelf (getCurrentWebview().onDragDropEvent)
   useEffect(() => {
@@ -574,18 +590,44 @@ export function App() {
         : "border-white/[0.11]"
     : "border-white/[0.12]";
 
-  // When music plays in collapsed mode, smoothly tint the Notch background in the song's album color!
-  const collapsedMusicShellStyle: React.CSSProperties =
-    !expanded && media.isPlaying && !volumeHudVisible
-      ? {
-          backgroundImage: `radial-gradient(ellipse 96% 130% at 50% 112%, rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.56), rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.18) 56%, #040509 100%)`,
-          borderColor: albumAccent.borderColor,
-        }
+  // Dynamic collapsed Notch glow: Prayer emerald -> OS Notification violet -> Water/Focus -> Album music color!
+  const collapsedDynamicShellStyle: React.CSSProperties =
+    !expanded && !volumeHudVisible
+      ? prayer.activeAlert
+        ? {
+            backgroundImage:
+              "radial-gradient(ellipse 96% 130% at 50% 112%, rgba(16, 185, 129, 0.42), rgba(16, 185, 129, 0.14) 56%, #040509 100%)",
+            borderColor: "rgba(52, 211, 153, 0.50)",
+          }
+        : activeNotification
+          ? {
+              backgroundImage:
+                "radial-gradient(ellipse 96% 130% at 50% 112%, rgba(139, 92, 246, 0.42), rgba(56, 189, 248, 0.14) 56%, #040509 100%)",
+              borderColor: "rgba(167, 139, 250, 0.48)",
+            }
+          : focus.waterToast
+            ? {
+                backgroundImage:
+                  "radial-gradient(ellipse 96% 130% at 50% 112%, rgba(56, 189, 248, 0.40), rgba(56, 189, 248, 0.12) 56%, #040509 100%)",
+                borderColor: "rgba(56, 189, 248, 0.45)",
+              }
+            : focus.focusFinishedToast
+              ? {
+                  backgroundImage:
+                    "radial-gradient(ellipse 96% 130% at 50% 112%, rgba(245, 158, 11, 0.40), rgba(245, 158, 11, 0.12) 56%, #040509 100%)",
+                  borderColor: "rgba(251, 191, 36, 0.45)",
+                }
+              : media.isPlaying
+                ? {
+                    backgroundImage: `radial-gradient(ellipse 96% 130% at 50% 112%, rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.56), rgba(${albumAccent.r}, ${albumAccent.g}, ${albumAccent.b}, 0.18) 56%, #040509 100%)`,
+                    borderColor: albumAccent.borderColor,
+                  }
+                : {}
       : {};
 
   const islandContent = (
     <div className="relative flex w-full items-start justify-center pt-0">
-      {/* SINGLE PERSISTENT MORPHING SHELL — jet-black TwoCode obsidian + live album-color glow when collapsed & playing */}
+      {/* SINGLE PERSISTENT MORPHING SHELL — jet-black TwoCode obsidian + live notification/music glow when collapsed */}
       <div
         onMouseEnter={handleShellMouseEnter}
         onMouseLeave={handleShellMouseLeave}
@@ -595,7 +637,7 @@ export function App() {
           height: `${expanded ? expandedHeight : collapsedHeight}px`,
           borderBottomLeftRadius: expanded ? "28px" : "20px",
           borderBottomRightRadius: expanded ? "28px" : "20px",
-          ...collapsedMusicShellStyle,
+          ...collapsedDynamicShellStyle,
         }}
         className={`relative overflow-hidden antik-surface border-x border-b will-change-[width,height] ${
           expanded ? "antik-morph-open" : "antik-morph-close"
@@ -620,6 +662,9 @@ export function App() {
             focusRunning={focus.isRunning}
             focusRemainingSecs={focus.remainingSecs}
             prayerAlert={prayer.activeAlert}
+            osNotification={activeNotification}
+            waterToast={focus.waterToast}
+            focusFinishedToast={focus.focusFinishedToast}
             battery={battery}
             volume={volume}
             volumeHudVisible={volumeHudVisible}
@@ -629,6 +674,16 @@ export function App() {
               setExpanded(true);
               setPinned(true);
             }}
+            onOpenPrayer={() => {
+              clearHoverTimers();
+              setActiveTab("prayer");
+              setExpanded(true);
+              setPinned(true);
+            }}
+            onDismissPrayerAlert={prayer.dismissAlert}
+            onDismissOsNotification={dismissNotification}
+            onDismissWaterToast={focus.dismissWaterToast}
+            onDismissFocusFinishedToast={focus.dismissFocusFinishedToast}
           />
         </div>
 
@@ -786,7 +841,10 @@ export function App() {
               remindMinutesBefore={prayer.remindMinutesBefore}
               onChangeCity={prayer.setCityId}
               onToggleReminders={prayer.toggleReminders}
-              onTestAlert={prayer.triggerTestPrayerAlert}
+              onTestAlert={() => {
+                prayer.triggerTestPrayerAlert();
+                handleCollapseNow();
+              }}
             />
           )}
 
